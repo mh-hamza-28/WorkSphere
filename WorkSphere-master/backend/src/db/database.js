@@ -1,5 +1,10 @@
+import dns from "dns";
 import mongoose from "mongoose";
 import { logger } from "../utils/logger.js";
+
+// Prefer IPv4 for outbound connections
+dns.setDefaultResultOrder("ipv4first");
+
 
 const connectDB = async () => {
   try {
