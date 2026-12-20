@@ -2,14 +2,6 @@
   command = "npm run build"
   publish = "dist"
 
-# API proxy to backend (replace with your deployed backend URL)
-[[redirects]]
-  from = "/api/*"
-  to = "YOUR_BACKEND_URL/api/:splat"
-  status = 200
-  force = true
-
-# SPA fallback - must be last
 [[redirects]]
   from = "/*"
   to = "/index.html"

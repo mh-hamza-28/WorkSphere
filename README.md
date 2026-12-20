@@ -5,7 +5,7 @@ A full-stack Project Management Application built with the MERN stack (MongoDB, 
 Website url- https://workspheremanagement.netlify.app/
 
 ![WorkSphere](https://img.shields.io/badge/WorkSphere-Project%20Management-blue)
-![Node.js](https://img.shields.io/badge/Node.js-18%2B-green)
+![Node.js](https://img.shields.io/badge/Node.js-20.19%2B-green)
 ![React](https://img.shields.io/badge/React-18%2B-blue)
 ![MongoDB](https://img.shields.io/badge/MongoDB-5.0%2B-green)
 
@@ -67,7 +67,7 @@ Website url- https://workspheremanagement.netlify.app/
 
 Before running this application, make sure you have the following installed:
 
-- [Node.js](https://nodejs.org/) (v18 or higher)
+- [Node.js](https://nodejs.org/) (v20.19 or higher)
 - [MongoDB](https://www.mongodb.com/try/download/community) (local or cloud instance)
 - [Git](https://git-scm.com/) (for cloning)
 
@@ -77,12 +77,16 @@ Before running this application, make sure you have the following installed:
 
 ```bash
 git clone <your-repo-url>
-cd Backend
+cd <repository-directory>
+cd WorkSphere-master
 ```
 
 ### 2. Backend Setup
 
 ```bash
+# Enter the application directory
+cd WorkSphere-master
+
 # Install backend dependencies
 npm install
 
@@ -94,24 +98,8 @@ cp .env.example .env
 
 **Required environment variables for backend:**
 
-```env
-PORT=3000
-MONGODB_URI=mongodb://localhost:27017/worksphere
-ACCESS_TOKEN_SECRET=your_jwt_access_secret_here
-ACCESS_TOKEN_EXPIRY=1d
-REFRESH_TOKEN_SECRET=your_jwt_refresh_secret_here
-REFRESH_TOKEN_EXPIRY=10d
-CORS_ORIGIN=http://localhost:5173
-
-# Email configuration (for verification & password reset)
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USER=your_email@gmail.com
-SMTP_PASS=your_app_password
-
-# Optional
-FORGOT_PASSWORD_URL=http://localhost:5173/reset-password
-```
+Use the variables in `.env.example`. Replace the MongoDB URI, both JWT
+secrets, and SMTP credentials with your own values.
 
 ### 3. Frontend Setup
 
@@ -128,11 +116,8 @@ cp .env.example .env
 
 **Required environment variables for frontend:**
 
-```env
-VITE_API_URL=http://localhost:3000/api/v1
-# Optional: set this to the backend origin when the API is reached through a frontend proxy
-VITE_SOCKET_URL=http://localhost:3000
-```
+The frontend `.env.example` contains local development URLs. Copy it to `.env`
+and set `VITE_API_URL` and `VITE_SOCKET_URL` to your backend when deploying.
 
 ## Running the Application
 
@@ -173,18 +158,44 @@ npm run dev
 
 - **Frontend:** http://localhost:5173
 - **Backend API:** http://localhost:3000
-- **API Documentation:** http://localhost:3000/api/v1
+- **Health check:** http://localhost:3000/api/v1/healthcheck
+
+## Deployment
+
+The backend requires a persistent Node.js server because it uses Socket.IO.
+Deploy it from `WorkSphere-master` with Node.js 20.19 or newer, using
+`npm install` and `npm start`. Configure the backend environment variables from
+`WorkSphere-master/.env.example` in the hosting provider; do not commit `.env`
+files.
+
+For Netlify, set the base directory to `WorkSphere-master/frontend`, build
+command to `npm run build`, and publish directory to `dist`. Set these variables
+in Netlify before deploying:
+
+| Variable | Value |
+|----------|-------|
+| `VITE_API_URL` | `https://<your-backend-host>/api/v1` |
+| `VITE_SOCKET_URL` | `https://<your-backend-host>` |
+
+Set backend `CORS_ORIGIN` to the exact Netlify site URL (for example,
+`https://workspheremanagement.netlify.app`). Set `FRONTEND_URL` and
+`FORGOT_PASSWORD_URL` to that same site and its `/reset-password` route.
+Production builds fail if `VITE_API_URL` is missing, non-HTTPS, or points to
+localhost. For a local production build, provide the real deployment URL in
+your shell; keep the local `.env` values for `npm run dev`.
 
 ## API Endpoints
 
 ### Authentication
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/v1/register/register` | Register new user |
-| POST | `/api/v1/login/login` | User login |
+| POST | `/api/v1/auth/register` | Register new user |
+| POST | `/api/v1/auth/login` | User login |
 | POST | `/api/v1/auth/logout` | Logout user |
 | POST | `/api/v1/auth/current-user` | Get current user |
 | GET | `/api/v1/auth/verify-email/:token` | Verify email |
+| POST | `/api/v1/auth/resend-email-verification` | Resend verification email |
+| POST | `/api/v1/auth/refresh-token` | Refresh access token |
 | POST | `/api/v1/auth/forgot-password` | Request password reset |
 | POST | `/api/v1/auth/reset-password/:token` | Reset password |
 | POST | `/api/v1/auth/change-password` | Change password |
@@ -216,17 +227,26 @@ npm run dev
 | DELETE | `/api/v1/tasks/subtasks/:id` | Delete subtask |
 | PATCH | `/api/v1/tasks/subtasks/:id/status` | Toggle subtask |
 
+### Notifications
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v1/notifications` | List notifications |
+| PATCH | `/api/v1/notifications/read-all` | Mark all notifications read |
+| PATCH | `/api/v1/notifications/:id/read` | Mark a notification read |
+| POST | `/api/v1/notifications/:id/respond` | Accept or reject a project invitation |
+
 ## Project Structure
 
 ```
-Backend/
-├── src/
-│   ├── controllers/      # Route controllers
-│   ├── db/             # Database connection
-│   ├── middlewares/    # Auth & validation middleware
+WorkSphere-master/
+├── backend/src/
+│   ├── controllers/     # Route controllers
+│   ├── db/              # Database connection
+│   ├── middlewares/     # Auth & validation middleware
 │   ├── models/          # Mongoose models
 │   ├── routes/          # API routes
-│   ├── utils/           # Helper functions
+│   ├── services/        # Notification services
+│   ├── utils/           # Helpers and Socket.IO
 │   └── validators/      # Input validation
 ├── frontend/            # React frontend
 │   ├── src/
@@ -237,7 +257,7 @@ Backend/
 │   │   ├── services/    # API services
 │   │   └── styles/      # CSS files
 │   └── public/
-├── index.js             # Entry point
+├── index.js             # HTTP and Socket.IO entry point
 ├── package.json
 └── .env.example
 ```
