@@ -1,44 +1,38 @@
+
 import Mailgen from "mailgen";
-import nodemailer from "nodemailer";
+import { Resend } from "resend";
 
-const sendEmail = async (options) => 
-  {
-  const mailGenerator = new Mailgen({
-    theme: "default",
-    product: {
-      name: "Task Manager",
-      link: "https://taskmanagelink.com",
-    },
-  });
+const resend = new Resend(process.env.RESEND_API_KEY);
 
-  const emailTextual = mailGenerator.generatePlaintext(options.mailgenContent);
+const mailGenerator = new Mailgen({
+  theme: "default",
+  product: {
+    name: "WorkSphere",
+    link: "https://statuesque-lily-314b3a.netlify.app",
+  },
+});
+
+const sendEmail = async (options) => {
+  const emailTextual = mailGenerator.generatePlaintext(
+    options.mailgenContent
+  );
 
   const emailHtml = mailGenerator.generate(options.mailgenContent);
 
-  const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST || process.env.MAILTRAP_SMTP_HOST,
-    port: Number(process.env.SMTP_PORT || process.env.MAILTRAP_SMTP_PORT || 587),
-    secure: String(process.env.SMTP_PORT || "") === "465",
-    auth: {
-      user: process.env.SMTP_USER || process.env.MAILTRAP_SMTP_USER,
-      pass: process.env.SMTP_PASS || process.env.MAILTRAP_SMTP_PASS,
-    },
-  });
-
-  const mail = {
-    from: process.env.SMTP_FROM || process.env.SMTP_USER || "mail.taskmanager@example.com",
+  const { data, error } = await resend.emails.send({
+    from: process.env.RESEND_FROM_EMAIL || "WorkSphere <onboarding@resend.dev>",
     to: options.email,
     subject: options.subject,
     text: emailTextual,
     html: emailHtml,
-  };
+  });
 
-  try {
-    await transporter.sendMail(mail);
-  } catch (error) {
-    console.error("Email service failed:", error);
-    throw error;
+  if (error) {
+    console.error("Resend email service failed:", error);
+    throw new Error("Email could not be sent.");
   }
+
+  return data;
 };
 
 const emailVerificationMailgenContent = (username, verificationUrl) => {
@@ -46,18 +40,16 @@ const emailVerificationMailgenContent = (username, verificationUrl) => {
     body: {
       title: "Email Verification",
       name: username,
-      intro: "Welcome to our App! we'are excited to have you on board.",
+      intro: "Welcome to WorkSphere! We're excited to have you on board.",
       action: {
-        instructions:
-          "To verify your email please click on the following button",
+        instructions: "To verify your email, please click the following button.",
         button: {
           color: "#22BC66",
           text: "Verify your email",
           link: verificationUrl,
         },
       },
-      outro:
-        "Need help, or have questions? Just reply to this email, we'd love to help.",
+      outro: "Need help? Just reply to this email.",
     },
   };
 };
@@ -66,18 +58,16 @@ const forgotPasswordMailgenContent = (username, passwordResetUrl) => {
   return {
     body: {
       name: username,
-      intro: "We got a request to reset the password of your account",
+      intro: "We received a request to reset your password.",
       action: {
-        instructions:
-          "To reset your password click on the following button or link",
+        instructions: "To reset your password, click the following button.",
         button: {
           color: "#22BC66",
           text: "Reset password",
           link: passwordResetUrl,
         },
       },
-      outro:
-        "Need help, or have questions? Just reply to this email, we'd love to help.",
+      outro: "Need help? Just reply to this email.",
     },
   };
 };
