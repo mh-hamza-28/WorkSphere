@@ -1,10 +1,5 @@
 import dotenv from "dotenv";
-import app from "./backend/src/app.js";
-import connectDB from "./backend/src/db/database.js";
 import http from "http";
-import { initSocket } from "./backend/src/utils/socket.js";
-import { sendTaskDeadlineReminders } from "./backend/src/controllers/task.controllers.js";
-import { logger } from "./backend/src/utils/logger.js";
 import { existsSync } from "fs";
 import { dirname, resolve } from "path";
 import { fileURLToPath } from "url";
@@ -17,6 +12,15 @@ const envPath = [
 ].find((path) => existsSync(path));
 
 if (envPath) dotenv.config({ path: envPath });
+
+const [{ default: app }, { default: connectDB }, { initSocket }, { sendTaskDeadlineReminders }, { logger }] =
+    await Promise.all([
+        import("./backend/src/app.js"),
+        import("./backend/src/db/database.js"),
+        import("./backend/src/utils/socket.js"),
+        import("./backend/src/controllers/task.controllers.js"),
+        import("./backend/src/utils/logger.js"),
+    ]);
 
 const port = process.env.PORT || 3000;
 const server = http.createServer(app);
