@@ -1,0 +1,6 @@
+# Proxy API requests to backend server
+# Replace YOUR_BACKEND_URL with your actual deployed backend URL (e.g., https://your-app.onrender.com)
+/api/*    YOUR_BACKEND_URL/api/:splat    200
+
+# SPA fallback - serve index.html for all other routes
+/*    /index.html   200
