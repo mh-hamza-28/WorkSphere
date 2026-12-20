@@ -1,2 +1,5 @@
-# SPA fallback - API requests go directly to VITE_API_URL.
+# Proxy API requests to backend server
+/api/*    https://worksphere-0hlr.onrender.com/api/:splat    200!
+
+# SPA fallback - serve index.html for all other routes
 /*    /index.html   200
