@@ -1,4 +1,3 @@
-import dns from "dns";
 import dotenv from "dotenv";
 import app from "./backend/src/app.js";
 import connectDB from "./backend/src/db/database.js";
@@ -21,8 +20,6 @@ if (envPath) dotenv.config({ path: envPath });
 
 const port = process.env.PORT || 3000;
 const server = http.createServer(app);
-
-dns.setServers(["8.8.8.8", "8.8.4.4"]);
 
 initSocket(server);
 let reminderInterval;
@@ -67,4 +64,3 @@ process.on("uncaughtException", (error) => {
     logger.error("Uncaught exception", { stack: error.stack });
     process.exit(1);
 });
-
