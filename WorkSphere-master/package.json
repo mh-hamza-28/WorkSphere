@@ -1,0 +1,46 @@
+{
+  "name": "project-management-backend",
+  "version": "1.0.0",
+  "description": "A backend API for a project management application built with Node.js, Express, and MongoDB.",
+  "keywords": [
+    "backend",
+    "API",
+    "creation"
+  ],
+  "author": "Hamza",
+  "license": "ISC",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js",
+    "test": "node tests/smoke-routes.js",
+    "check": "node --check index.js && node --check backend/src/app.js && node --check backend/src/validators/validator.js",
+    "build:frontend": "npm --prefix frontend run build"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14",
+    "prettier": "3.8.2"
+  },
+  "dependencies": {
+    "axios": "^1.15.0",
+    "bcrypt": "^6.0.0",
+    "compression": "^1.8.1",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.1",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.5.0",
+    "helmet": "^8.1.0",
+    "hpp": "^0.2.3",
+    "jsonwebtoken": "^9.0.3",
+    "mailgen": "^2.0.32",
+    "mongoose": "^9.4.1",
+    "morgan": "^1.10.1",
+    "multer": "^2.1.1",
+    "nodemailer": "^8.0.5",
+    "socket.io": "^4.8.3",
+    "winston": "^3.19.0",
+    "zod": "^4.4.3"
+  }
+}
