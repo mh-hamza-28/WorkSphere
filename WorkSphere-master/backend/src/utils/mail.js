@@ -21,7 +21,7 @@ const mailGenerator = new Mailgen({
   theme: "default",
   product: {
     name: "WorkSphere",
-    link: "https://statuesque-lily-314b3a.netlify.app",
+    link: process.env.FRONTEND_URL || "https://workspheremanagement.netlify.app",
   },
 });
 

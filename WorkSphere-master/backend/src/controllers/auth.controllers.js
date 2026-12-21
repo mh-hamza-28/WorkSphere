@@ -16,6 +16,12 @@ const cookieOptions = {
   sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
 };
 
+const getFrontendUrl = () =>
+  (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
+
+const getEmailVerificationUrl = (token) =>
+  `${getFrontendUrl()}/verify-email/${encodeURIComponent(token)}`;
+
 const generateAccessAndRefreshTokens = async (userId) => {
   try {
     const user = await User.findById(userId);
@@ -66,12 +72,12 @@ const registerUser = asyncHandler(async (req, res) => {
       subject: "Please verify your email",
       mailgenContent: emailVerificationMailgenContent(
         user.username,
-        `${req.protocol}://${req.get("host")}/api/v1/auth/verify-email/${unHashedtoken}`,
+        getEmailVerificationUrl(unHashedtoken),
       ),
     });
   } catch (error) {
     await User.findByIdAndDelete(user._id);
-    throw new ApiError(500, "Verification email could not be sent. Please check SMTP settings.");
+    throw new ApiError(500, "Verification email could not be sent. Please check the Gmail API configuration.");
   }
 
   const createdUser = await User.findById(user._id).select(
@@ -171,36 +177,45 @@ const getCurrentUser = asyncHandler(async(req,res)=>{
   .json(new ApiResponse(200, req.user, "Current user retrieved successfully"));
 });
 
-const verifyEmail = asyncHandler(async(req,res)=>{ 
-  const verificationtoken = req.params.verificationToken;
+const redirectToEmailVerification = asyncHandler(async (req, res) => {
+  const { verificationToken } = req.params;
 
-  if (!verificationtoken)
-  {
+  if (!verificationToken) {
     throw new ApiError(400, "Verification token is missing");
   }
 
-  let hashedToken= crypto
-  .createHash("sha256")
-  .update(verificationtoken).
-  digest("hex");
-  
- const user = await User.findOne({
+  return res.redirect(302, getEmailVerificationUrl(verificationToken));
+});
+
+const verifyEmail = asyncHandler(async (req, res) => {
+  const { verificationToken } = req.params;
+
+  if (!verificationToken) {
+    throw new ApiError(400, "Verification token is missing");
+  }
+
+  const hashedToken = crypto
+    .createHash("sha256")
+    .update(verificationToken)
+    .digest("hex");
+
+  const user = await User.findOne({
     emailverificationToken: hashedToken,
-    emailverificationExpiry: { $gt: Date.now()
-    },
-    });
+    emailverificationExpiry: { $gt: Date.now() },
+  });
 
-    if (!user)
-    {
+  if (!user) {
     throw new ApiError(400, "Invalid or expired verification token");
-    }
+  }
 
-    user.emailverificationToken = undefined;
-    user.emailverificationExpiry = undefined;
+  user.emailverificationToken = undefined;
+  user.emailverificationExpiry = undefined;
 
-    user.isEmailVerified = true;
-    await user.save({ validateBeforeSave: false });
-    return res.redirect(`${process.env.FRONTEND_URL || "http://localhost:5173"}/login?verified=true`);
+  user.isEmailVerified = true;
+  await user.save({ validateBeforeSave: false });
+  return res
+    .status(200)
+    .json(new ApiResponse(200, {}, "Email verified successfully"));
 });
 
 const resendEmailVerification = asyncHandler(async(req,res)=>{
@@ -234,7 +249,7 @@ const { unHashedtoken, hashedToken, tokenExpiry } =
     subject: "Please verify your email",
     mailgenContent: emailVerificationMailgenContent(
       user.username,
-      `${req.protocol}://${req.get("host")}/api/v1/auth/verify-email/${unHashedtoken}`,
+      getEmailVerificationUrl(unHashedtoken),
     ),
   });
 
@@ -348,6 +363,7 @@ user.forgotPasswordTokenExpiry = undefined;
 user.forgotPasswordToken = undefined;
 
 user.password = newPassword;
+user.refreshToken = "";
 await user.save();
 
 return res
@@ -378,4 +394,4 @@ const changeCurrentPassword = asyncHandler(async(req,res)=>{
   });
 
 
-export { registerUser, generateAccessAndRefreshTokens, Login, LogoutUser, getCurrentUser, verifyEmail, resendEmailVerification, refreshAccessToken,forgotPasswordRequest, resetForgottenPassword, changeCurrentPassword };
+export { registerUser, generateAccessAndRefreshTokens, Login, LogoutUser, getCurrentUser, verifyEmail, redirectToEmailVerification, resendEmailVerification, refreshAccessToken,forgotPasswordRequest, resetForgottenPassword, changeCurrentPassword };

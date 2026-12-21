@@ -18,6 +18,12 @@ const checkProjectAccess = async (projectId, userId) => {
   return !!member;
 };
 
+const ensureAssigneeIsProjectMember = async (projectId, userId) => {
+  if (userId && !(await checkProjectAccess(projectId, userId))) {
+    throw new ApiError(400, "Assignee must be a member of this project");
+  }
+};
+
 const formatDeadline = (deadline) => {
   if (!deadline) return null;
   return new Intl.DateTimeFormat("en-IN", {
@@ -90,6 +96,7 @@ export const createTask = asyncHandler(async (req, res) => {
   if (!hasAccess) throw new ApiError(403, "Access denied to this project");
 
   let assignedToId = assignedTo ? new mongoose.Types.ObjectId(assignedTo) : null;
+  await ensureAssigneeIsProjectMember(projectId, assignedToId);
 
   const task = await Task.create({
     title,
@@ -128,6 +135,9 @@ export const updateTask = asyncHandler(async (req, res) => {
       ? new mongoose.Types.ObjectId(assignedTo)
       : null
     : existingTask.assignedTo;
+  if (hasAssignedTo) {
+    await ensureAssigneeIsProjectMember(existingTask.project, assignedToId);
+  }
   const nextDeadline = hasDeadline
     ? deadline
       ? new Date(deadline)
@@ -139,7 +149,9 @@ export const updateTask = asyncHandler(async (req, res) => {
     (existingTask.deadline?.toISOString() || "") !== (nextDeadline?.toISOString() || "");
 
   const updateFields = {
-    deadlineReminderSentAt: deadlineChanged ? null : existingTask.deadlineReminderSentAt,
+    deadlineReminderSentAt: deadlineChanged || assignmentChanged
+      ? null
+      : existingTask.deadlineReminderSentAt,
   };
   if (title !== undefined) updateFields.title = title;
   if (description !== undefined) updateFields.description = description;
@@ -188,7 +200,13 @@ export const assignTask = asyncHandler(async (req, res) => {
   const hasAccess = await checkProjectAccess(existingTask.project, req.user._id);
   if (!hasAccess) throw new ApiError(403, "Access denied to this project");
 
-  const update = { assignedTo: assignedToId };
+  const assignmentChanged =
+    (existingTask.assignedTo?.toString() || "") !== (assignedToId?.toString() || "");
+  await ensureAssigneeIsProjectMember(existingTask.project, assignedToId);
+  const update = {
+    assignedTo: assignedToId,
+    ...(assignmentChanged ? { deadlineReminderSentAt: null } : {}),
+  };
   if (deadline !== undefined) {
     update.deadline = deadline ? new Date(deadline) : null;
     update.deadlineReminderSentAt = null;

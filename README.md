@@ -48,7 +48,7 @@ Website url- https://workspheremanagement.netlify.app/
 - **Mongoose** - ODM for MongoDB
 - **JWT** - Authentication tokens
 - **Bcrypt** - Password hashing
-- **Nodemailer** - Email service
+- **Gmail API** - Email delivery with OAuth 2.0
 - **Multer** - File uploads
 - **CORS** - Cross-origin requests
 - **POSTMAN** - Testing routes
@@ -98,8 +98,9 @@ cp .env.example .env
 
 **Required environment variables for backend:**
 
-Use the variables in `.env.example`. Replace the MongoDB URI, both JWT
-secrets, and SMTP credentials with your own values.
+Use the variables in `WorkSphere-master/.env.example`. Replace the MongoDB URI,
+both JWT secrets, and Gmail OAuth values with your own values. Do not commit
+the `.env` file.
 
 ### 3. Frontend Setup
 
@@ -117,7 +118,8 @@ cp .env.example .env
 **Required environment variables for frontend:**
 
 The frontend `.env.example` contains local development URLs. Copy it to `.env`
-and set `VITE_API_URL` and `VITE_SOCKET_URL` to your backend when deploying.
+for local development. Netlify can use the configured API proxy without
+`VITE_API_URL`; set `VITE_SOCKET_URL` to the backend origin in production.
 
 ## Running the Application
 
@@ -169,20 +171,23 @@ Deploy it from `WorkSphere-master` with Node.js 20.19 or newer, using
 files.
 
 For Netlify, set the base directory to `WorkSphere-master/frontend`, build
-command to `npm run build`, and publish directory to `dist`. Set these variables
-in Netlify before deploying:
+command to `npm run build`, and publish directory to `dist`. The checked-in
+Netlify redirects proxy `/api/*` to the Render API, so leave `VITE_API_URL`
+unset to use that proxy. Set `VITE_SOCKET_URL` in Netlify to the Render service
+origin (for example, `https://worksphere-0hlr.onrender.com`) so Socket.IO
+connects to the backend rather than the static frontend:
 
 | Variable | Value |
 |----------|-------|
-| `VITE_API_URL` | `https://<your-backend-host>/api/v1` |
 | `VITE_SOCKET_URL` | `https://<your-backend-host>` |
 
-Set backend `CORS_ORIGIN` to the exact Netlify site URL (for example,
-`https://workspheremanagement.netlify.app`). Set `FRONTEND_URL` and
-`FORGOT_PASSWORD_URL` to that same site and its `/reset-password` route.
-Production builds fail if `VITE_API_URL` is missing, non-HTTPS, or points to
-localhost. For a local production build, provide the real deployment URL in
-your shell; keep the local `.env` values for `npm run dev`.
+Set backend `CORS_ORIGIN` to the exact Netlify site origin (for example,
+`https://workspheremanagement.netlify.app`), `FRONTEND_URL` to that site
+origin, and `FORGOT_PASSWORD_URL` to its `/reset-password` route. Configure
+`GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REDIRECT_URI`,
+`GMAIL_REFRESH_TOKEN`, and `GMAIL_USER` on Render using the Gmail API OAuth
+credentials already authorized for the sender account. Never put these values
+in the frontend or commit them.
 
 ## API Endpoints
 
@@ -193,7 +198,8 @@ your shell; keep the local `.env` values for `npm run dev`.
 | POST | `/api/v1/auth/login` | User login |
 | POST | `/api/v1/auth/logout` | Logout user |
 | POST | `/api/v1/auth/current-user` | Get current user |
-| GET | `/api/v1/auth/verify-email/:token` | Verify email |
+| GET | `/api/v1/auth/verify-email/:token` | Redirect to email confirmation page without consuming the token |
+| POST | `/api/v1/auth/verify-email/:token` | Verify email after explicit confirmation |
 | POST | `/api/v1/auth/resend-email-verification` | Resend verification email |
 | POST | `/api/v1/auth/refresh-token` | Refresh access token |
 | POST | `/api/v1/auth/forgot-password` | Request password reset |
@@ -308,16 +314,18 @@ npm run preview  # Preview production build
 | `ACCESS_TOKEN_SECRET` | JWT secret for access tokens | Yes |
 | `REFRESH_TOKEN_SECRET` | JWT secret for refresh tokens | Yes |
 | `CORS_ORIGIN` | Allowed frontend URL | Yes |
-| `SMTP_HOST` | Email server host | Yes (for email features) |
-| `SMTP_USER` | Email username | Yes (for email features) |
-| `SMTP_PASS` | Email password | Yes (for email features) |
+| `GMAIL_CLIENT_ID` | Google OAuth client ID for Gmail API | Yes |
+| `GMAIL_CLIENT_SECRET` | Google OAuth client secret | Yes |
+| `GMAIL_REDIRECT_URI` | OAuth redirect URI used to authorize the Gmail sender | Yes |
+| `GMAIL_REFRESH_TOKEN` | OAuth refresh token for the Gmail sender | Yes |
+| `GMAIL_USER` | Gmail address used in the From header | Yes |
 
 ### Frontend (.env)
 
 | Variable | Description | Required |
 |----------|-------------|----------|
-| `VITE_API_URL` | Backend API base URL | Yes |
-| `VITE_SOCKET_URL` | Backend origin for Socket.IO; defaults to the API URL origin | No |
+| `VITE_API_URL` | Backend API base URL; optional when using the Netlify API proxy | No |
+| `VITE_SOCKET_URL` | Backend origin for Socket.IO; required for live notifications in production | Yes in production |
 
 ## Troubleshooting
 
@@ -330,9 +338,9 @@ npm run preview  # Preview production build
 - Include `http://localhost:5173` for development
 
 ### Email Not Sending
-- For Gmail, use an App Password instead of your regular password
-- Enable 2FA on your Gmail account
-- Check SMTP settings in `.env`
+- Confirm the Gmail API is enabled for the Google Cloud project.
+- Check the Gmail OAuth environment variable names in Render; keep their values
+  private.
 
 ## License
 

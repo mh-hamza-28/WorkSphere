@@ -1,0 +1,122 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { once } from "node:events";
+import test, { after, before } from "node:test";
+import { User } from "../../../backend/src/models/user.model.js";
+
+process.env.LOG_LEVEL = "error";
+const { default: app } = await import("../../../backend/src/app.js");
+
+let server;
+let baseUrl;
+let authUrl;
+
+before(async () => {
+  server = app.listen(0);
+  await once(server, "listening");
+  authUrl = `http://127.0.0.1:${server.address().port}/api/v1/auth`;
+  baseUrl = `${authUrl}/verify-email`;
+});
+
+after(async () => {
+  if (server) {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("legacy verification GET redirects without consuming the token", async () => {
+  const previousFrontendUrl = process.env.FRONTEND_URL;
+  const originalFindOne = User.findOne;
+  let lookupCount = 0;
+  process.env.FRONTEND_URL = "https://frontend.example.test/";
+  User.findOne = async () => {
+    lookupCount += 1;
+    return null;
+  };
+
+  try {
+    const response = await fetch(`${baseUrl}/legacy-token`, { redirect: "manual" });
+
+    assert.equal(response.status, 302);
+    assert.equal(
+      response.headers.get("location"),
+      "https://frontend.example.test/verify-email/legacy-token",
+    );
+    assert.equal(lookupCount, 0);
+  } finally {
+    User.findOne = originalFindOne;
+    if (previousFrontendUrl === undefined) delete process.env.FRONTEND_URL;
+    else process.env.FRONTEND_URL = previousFrontendUrl;
+  }
+});
+
+test("verification POST hashes the token, verifies the user, and clears token fields", async () => {
+  const token = "valid-test-token";
+  const user = {
+    emailverificationToken: createHash("sha256").update(token).digest("hex"),
+    emailverificationExpiry: new Date(Date.now() + 60_000),
+    isEmailVerified: false,
+    save: async () => {},
+  };
+  const originalFindOne = User.findOne;
+  let lookup;
+  User.findOne = async (query) => {
+    lookup = query;
+    return user;
+  };
+
+  try {
+    const response = await fetch(`${baseUrl}/${token}`, { method: "POST" });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.message, "Email verified successfully");
+    assert.equal(user.isEmailVerified, true);
+    assert.equal(user.emailverificationToken, undefined);
+    assert.equal(user.emailverificationExpiry, undefined);
+    assert.equal(lookup.emailverificationToken, createHash("sha256").update(token).digest("hex"));
+    assert.ok(lookup.emailverificationExpiry.$gt <= Date.now());
+  } finally {
+    User.findOne = originalFindOne;
+  }
+});
+
+test("verification POST rejects an unknown or expired token", async () => {
+  const originalFindOne = User.findOne;
+  User.findOne = async () => null;
+
+  try {
+    const response = await fetch(`${baseUrl}/invalid-token`, { method: "POST" });
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.equal(body.message, "Invalid or expired verification token");
+  } finally {
+    User.findOne = originalFindOne;
+  }
+});
+
+test("password reset revokes the existing refresh token", async () => {
+  const user = {
+    forgotPasswordToken: "hashed-reset-token",
+    forgotPasswordTokenExpiry: new Date(Date.now() + 60_000),
+    refreshToken: "existing-refresh-token",
+    save: async () => {},
+  };
+  const originalFindOne = User.findOne;
+  User.findOne = async () => user;
+
+  try {
+    const response = await fetch(`${authUrl}/reset-password/reset-token`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ newPassword: "new-password" }),
+    });
+
+    assert.equal(response.status, 200);
+    assert.equal(user.refreshToken, "");
+  } finally {
+    User.findOne = originalFindOne;
+  }
+});

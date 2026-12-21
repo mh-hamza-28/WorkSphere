@@ -10,6 +10,7 @@ import Login from './pages/auth/Login.jsx'
 import Register from './pages/auth/Register.jsx'
 import ForgotPassword from './pages/auth/ForgotPassword.jsx'
 import ResetPassword from './pages/auth/ResetPassword.jsx'
+import VerifyEmail from './pages/auth/VerifyEmail.jsx'
 
 import Dashboard from './pages/Dashboard.jsx'
 import Projects from './pages/projects/Projects.jsx'
@@ -65,6 +66,7 @@ function App() {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password/:token" element={<ResetPassword />} />
       </Route>
+      <Route path="/verify-email/:token" element={<VerifyEmail />} />
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>

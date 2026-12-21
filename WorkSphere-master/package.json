@@ -17,7 +17,7 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
-    "test": "node --test tests/unit/models/project.model.test.js && node tests/smoke-routes.js",
+    "test": "node --test tests/unit/models/project.model.test.js tests/unit/auth/verification.test.js tests/unit/controllers/project.controllers.test.js tests/unit/controllers/task.controllers.test.js && node tests/smoke-routes.js",
     "check": "node --check index.js && node --check backend/src/app.js && node --check backend/src/validators/validator.js",
     "build:frontend": "npm --prefix frontend run build"
   },

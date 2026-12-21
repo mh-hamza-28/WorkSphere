@@ -147,10 +147,6 @@ const addMembersToProject = asyncHandler(async (req, res) => {
     throw new ApiError(404, "User does not exists");
   }
 
-  if (!user.refreshToken) {
-    throw new ApiError(409, "User exists but is not currently logged in");
-  }
-
   if (user._id.toString() === req.user._id.toString()) {
     throw new ApiError(400, "You are already a project member");
   }

@@ -145,7 +145,8 @@ This frontend is designed to work with the WorkSphere backend API. The backend s
   - `POST /api/v1/login/login` - User login
   - `POST /api/v1/auth/logout` - User logout
   - `POST /api/v1/auth/current-user` - Get current user
-  - `GET /api/v1/auth/verify-email/:token` - Verify email
+  - `GET /api/v1/auth/verify-email/:token` - Open the email confirmation page
+  - `POST /api/v1/auth/verify-email/:token` - Verify email after confirmation
   - `POST /api/v1/auth/resend-email-verification` - Resend verification email
   - `POST /api/v1/auth/forgot-password` - Request password reset
   - `POST /api/v1/auth/reset-password/:token` - Reset password
