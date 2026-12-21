@@ -1,8 +1,21 @@
 
 import Mailgen from "mailgen";
-import { Resend } from "resend";
+import { google } from "googleapis";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+const oauth2Client = new google.auth.OAuth2(
+  process.env.GMAIL_CLIENT_ID,
+  process.env.GMAIL_CLIENT_SECRET,
+  process.env.GMAIL_REDIRECT_URI
+);
+
+oauth2Client.setCredentials({
+  refresh_token: process.env.GMAIL_REFRESH_TOKEN,
+});
+
+const gmail = google.gmail({
+  version: "v1",
+  auth: oauth2Client,
+});
 
 const mailGenerator = new Mailgen({
   theme: "default",
@@ -12,30 +25,66 @@ const mailGenerator = new Mailgen({
   },
 });
 
+const encodeBase64 = (content) =>
+  Buffer.from(content, "utf-8")
+    .toString("base64")
+    .replace(/.{1,76}/g, "$&\r\n");
+
 const sendEmail = async (options) => {
   const emailTextual = mailGenerator.generatePlaintext(
     options.mailgenContent
   );
 
-  const emailHtml = mailGenerator.generate(options.mailgenContent);
+  const emailHtml = mailGenerator.generate(
+    options.mailgenContent
+  );
 
-  const { data, error } = await resend.emails.send({
-    from: process.env.RESEND_FROM_EMAIL || "WorkSphere <onboarding@resend.dev>",
-    to: options.email,
-    subject: options.subject,
-    text: emailTextual,
-    html: emailHtml,
-  });
+  const boundary = "WorkSphereEmailBoundary";
 
-  if (error) {
-    console.error("Resend email service failed:", error);
+  const rawEmail = [
+    `From: WorkSphere <${process.env.GMAIL_USER}>`,
+    `To: ${options.email}`,
+    `Subject: ${options.subject}`,
+    "MIME-Version: 1.0",
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    'Content-Type: text/plain; charset="UTF-8"',
+    "Content-Transfer-Encoding: base64",
+    "",
+    encodeBase64(emailTextual),
+    `--${boundary}`,
+    'Content-Type: text/html; charset="UTF-8"',
+    "Content-Transfer-Encoding: base64",
+    "",
+    encodeBase64(emailHtml),
+    `--${boundary}--`,
+  ].join("\r\n");
+
+  const encodedEmail = Buffer.from(rawEmail)
+    .toString("base64url");
+
+  try {
+    const response = await gmail.users.messages.send({
+      userId: "me",
+      requestBody: {
+        raw: encodedEmail,
+      },
+    });
+
+    console.log("Gmail email sent successfully:", response.data.id);
+
+    return response.data;
+  } catch (error) {
+    console.error("Gmail email service failed:", error.message);
     throw new Error("Email could not be sent.");
   }
-
-  return data;
 };
 
-const emailVerificationMailgenContent = (username, verificationUrl) => {
+const emailVerificationMailgenContent = (
+  username,
+  verificationUrl
+) => {
   return {
     body: {
       title: "Email Verification",
@@ -54,11 +103,14 @@ const emailVerificationMailgenContent = (username, verificationUrl) => {
   };
 };
 
-const forgotPasswordMailgenContent = (username, passwordResetUrl) => {
+const forgotPasswordMailgenContent = (
+  username,
+  passwordResetUrl
+) => {
   return {
     body: {
       name: username,
-      intro: "We received a request to reset your password.",
+      intro: "We received a request to reset the password of your account.",
       action: {
         instructions: "To reset your password, click the following button.",
         button: {
