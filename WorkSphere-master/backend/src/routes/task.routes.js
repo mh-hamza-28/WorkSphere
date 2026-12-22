@@ -6,6 +6,8 @@ import {
   deleteTask,
   assignTask,
   changeTaskStatus,
+  submitTaskForReview,
+  reviewTask,
   createSubtask,
   updateSubtask,
   deleteSubtask,
@@ -20,6 +22,8 @@ import {
   projectTasksSchema,
   subtaskIdSchema,
   subtaskStatusSchema,
+  submitTaskForReviewSchema,
+  reviewTaskSchema,
   taskIdSchema,
   taskStatusSchema,
   updateSubtaskSchema,
@@ -41,6 +45,8 @@ router.route("/:taskId")
 
 router.route("/:taskId/assign").patch(validate(assignTaskSchema), assignTask);
 router.route("/:taskId/status").patch(validate(taskStatusSchema), changeTaskStatus);
+router.route("/:taskId/submit").post(validate(submitTaskForReviewSchema), submitTaskForReview);
+router.route("/:taskId/review").post(validate(reviewTaskSchema), reviewTask);
 
 // Subtask operations
 router.route("/:taskId/subtasks").post(validate(createSubtaskSchema), createSubtask);

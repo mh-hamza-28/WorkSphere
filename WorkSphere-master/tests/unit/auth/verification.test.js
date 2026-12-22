@@ -97,6 +97,112 @@ test("verification POST rejects an unknown or expired token", async () => {
   }
 });
 
+test("valid credentials create a short-lived cross-device verification session", async () => {
+  const user = {
+    isEmailVerified: false,
+    isPasswordCorrect: async (password) => password === "correct-password",
+    save: async () => {},
+  };
+  const originalFindOne = User.findOne;
+  User.findOne = async () => user;
+
+  try {
+    const response = await fetch(`${authUrl}/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "pending@example.test", password: "correct-password" }),
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 403);
+    assert.match(body.verificationSession, /^[a-f0-9]{64}$/);
+    assert.equal(
+      user.loginVerificationToken,
+      createHash("sha256").update(body.verificationSession).digest("hex"),
+    );
+    assert.ok(user.loginVerificationExpiry > new Date());
+  } finally {
+    User.findOne = originalFindOne;
+  }
+});
+
+test("cross-device sign-in remains pending until email verification completes", async () => {
+  const token = "b".repeat(64);
+  const user = {
+    isEmailVerified: false,
+    loginVerificationExpiry: new Date(Date.now() + 60_000),
+  };
+  const originalFindOne = User.findOne;
+  let query;
+  User.findOne = async (input) => {
+    query = input;
+    return user;
+  };
+
+  try {
+    const response = await fetch(`${authUrl}/complete-verification-login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ verificationSession: token }),
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 202);
+    assert.deepEqual(body.data, { verified: false });
+    assert.equal(
+      query.loginVerificationToken,
+      createHash("sha256").update(token).digest("hex"),
+    );
+  } finally {
+    User.findOne = originalFindOne;
+  }
+});
+
+test("verified cross-device sign-in consumes its session and returns login tokens", async () => {
+  const token = "c".repeat(64);
+  const userId = "507f1f77bcf86cd799439015";
+  const loggedInUser = { _id: userId, email: "verified@example.test" };
+  const originalMethods = {
+    findOne: User.findOne,
+    findOneAndUpdate: User.findOneAndUpdate,
+    findById: User.findById,
+  };
+  let findByIdCalls = 0;
+  User.findOne = async () => ({ _id: userId, isEmailVerified: true });
+  User.findOneAndUpdate = async () => ({ _id: userId });
+  User.findById = () => {
+    findByIdCalls += 1;
+    if (findByIdCalls === 1) {
+      return Promise.resolve({
+        generateAccessToken: () => "access-token",
+        generateRefreshToken: () => "refresh-token",
+        save: async () => {},
+      });
+    }
+    return {
+      select: async () => loggedInUser,
+    };
+  };
+
+  try {
+    const response = await fetch(`${authUrl}/complete-verification-login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ verificationSession: token }),
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.data.user.email, "verified@example.test");
+    assert.equal(body.data.accessToken, "access-token");
+    assert.equal(response.headers.get("set-cookie").includes("refreshToken=refresh-token"), true);
+  } finally {
+    User.findOne = originalMethods.findOne;
+    User.findOneAndUpdate = originalMethods.findOneAndUpdate;
+    User.findById = originalMethods.findById;
+  }
+});
+
 test("password reset revokes the existing refresh token", async () => {
   const user = {
     forgotPasswordToken: "hashed-reset-token",

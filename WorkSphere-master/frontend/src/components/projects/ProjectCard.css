@@ -12,6 +12,24 @@
   overflow: hidden;
 }
 
+.project-card-owner {
+  background: linear-gradient(145deg, #ffffff 0%, #eff6ff 100%);
+  border-color: #93c5fd;
+}
+
+.project-card-member {
+  background: linear-gradient(145deg, #ffffff 0%, #f0fdf4 100%);
+  border-color: #86efac;
+}
+
+.project-owner {
+  flex-basis: 100%;
+  margin-top: 0.75rem;
+  color: var(--gray-600);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
 .project-card::before {
   content: '';
   position: absolute;
@@ -147,6 +165,7 @@
 
 .project-card-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   margin-top: 1.25rem;

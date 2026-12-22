@@ -81,7 +81,7 @@ const registerUser = asyncHandler(async (req, res) => {
   }
 
   const createdUser = await User.findById(user._id).select(
-    "-password -refreshToken -emailverificationToken -emailverificationExpiry",
+    "-password -refreshToken -emailverificationToken -emailverificationExpiry -loginVerificationToken -loginVerificationExpiry",
   );
 
   if (!createdUser) {
@@ -123,13 +123,27 @@ if (!isPasswordValid)
 
 if (!user.isEmailVerified)
 {
-    throw new ApiError(403,"Please verify your email before logging in");
+    const verificationSession = crypto.randomBytes(32).toString("hex");
+    user.loginVerificationToken = crypto
+      .createHash("sha256")
+      .update(verificationSession)
+      .digest("hex");
+    user.loginVerificationExpiry = new Date(Date.now() + 25 * 60 * 1000);
+    await user.save({ validateBeforeSave: false });
+
+    return res.status(403).json({
+      success: false,
+      statusCode: 403,
+      message: "Please verify your email. This device will sign in automatically.",
+      verificationSession,
+      errors: [],
+    });
 }
 
 const {accessToken, refreshToken} = await generateAccessAndRefreshTokens(user._id);
 
 const loggedInUser = await User.findById(user._id).select(
-    "-password -refreshToken -emailverificationToken -emailverificationExpiry",
+    "-password -refreshToken -emailverificationToken -emailverificationExpiry -loginVerificationToken -loginVerificationExpiry",
   );
 
 return res
@@ -150,13 +164,73 @@ return res
 )
 });
 
+const completeVerificationLogin = asyncHandler(async (req, res) => {
+  const { verificationSession } = req.body;
+  const hashedSession = crypto
+    .createHash("sha256")
+    .update(verificationSession)
+    .digest("hex");
+  const pendingUser = await User.findOne({
+    loginVerificationToken: hashedSession,
+    loginVerificationExpiry: { $gt: new Date() },
+  });
+
+  if (!pendingUser) {
+    throw new ApiError(401, "This sign-in session has expired. Please sign in again.");
+  }
+
+  if (!pendingUser.isEmailVerified) {
+    return res
+      .status(202)
+      .json(new ApiResponse(202, { verified: false }, "Waiting for email verification"));
+  }
+
+  const user = await User.findOneAndUpdate(
+    {
+      _id: pendingUser._id,
+      loginVerificationToken: hashedSession,
+      loginVerificationExpiry: { $gt: new Date() },
+      isEmailVerified: true,
+    },
+    {
+      $unset: {
+        loginVerificationToken: 1,
+        loginVerificationExpiry: 1,
+      },
+    },
+    { new: true },
+  );
+
+  if (!user) {
+    throw new ApiError(401, "This sign-in session has already been used or expired.");
+  }
+
+  const { accessToken, refreshToken } = await generateAccessAndRefreshTokens(user._id);
+  const loggedInUser = await User.findById(user._id).select(
+    "-password -refreshToken -emailverificationToken -emailverificationExpiry -loginVerificationToken -loginVerificationExpiry",
+  );
+
+  return res
+    .status(200)
+    .cookie("refreshToken", refreshToken, cookieOptions)
+    .cookie("accessToken", accessToken, cookieOptions)
+    .json(
+      new ApiResponse(
+        200,
+        { user: loggedInUser, accessToken, refreshToken },
+        "User logged in successfully",
+      ),
+    );
+});
+
 const LogoutUser = asyncHandler(async(req,res)=>{
 await User.findByIdAndUpdate(req.user._id, 
 {
-    $set:{
-        //delete
-       refreshToken: "" ,
-    }
+    $set: { refreshToken: "" },
+    $unset: {
+      loginVerificationToken: 1,
+      loginVerificationExpiry: 1,
+    },
 }, 
  
 {
@@ -364,6 +438,8 @@ user.forgotPasswordToken = undefined;
 
 user.password = newPassword;
 user.refreshToken = "";
+user.loginVerificationToken = undefined;
+user.loginVerificationExpiry = undefined;
 await user.save();
 
 return res
@@ -385,6 +461,8 @@ const changeCurrentPassword = asyncHandler(async(req,res)=>{
     }
     user.password = newPassword;
     user.refreshToken = "";
+    user.loginVerificationToken = undefined;
+    user.loginVerificationExpiry = undefined;
     await user.save();
     return res
     .status(200)
@@ -394,4 +472,4 @@ const changeCurrentPassword = asyncHandler(async(req,res)=>{
   });
 
 
-export { registerUser, generateAccessAndRefreshTokens, Login, LogoutUser, getCurrentUser, verifyEmail, redirectToEmailVerification, resendEmailVerification, refreshAccessToken,forgotPasswordRequest, resetForgottenPassword, changeCurrentPassword };
+export { registerUser, generateAccessAndRefreshTokens, Login, completeVerificationLogin, LogoutUser, getCurrentUser, verifyEmail, redirectToEmailVerification, resendEmailVerification, refreshAccessToken,forgotPasswordRequest, resetForgottenPassword, changeCurrentPassword };

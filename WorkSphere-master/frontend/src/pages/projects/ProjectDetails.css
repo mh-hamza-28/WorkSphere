@@ -110,7 +110,7 @@
 
 .kanban-board {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1.5rem;
 }
 
@@ -149,6 +149,10 @@
 
 .kanban-header.done .kanban-dot {
   background-color: var(--success-color);
+}
+
+.kanban-header.pending .kanban-dot {
+  background-color: var(--accent-color);
 }
 
 .kanban-count {
@@ -233,6 +237,30 @@
 
 .member-card:hover .member-remove {
   opacity: 1;
+}
+
+.project-invite-code {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+  padding: 1rem;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--border-radius);
+  background: var(--gray-50);
+}
+
+.project-invite-code p {
+  margin: 0.25rem 0 0.5rem;
+  color: var(--gray-500);
+  font-size: 0.875rem;
+}
+
+.project-invite-code code {
+  color: var(--primary-color);
+  font-weight: 700;
+  letter-spacing: 0.08em;
 }
 
 .member-remove:hover {

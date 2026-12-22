@@ -29,6 +29,20 @@ test("project names are trimmed", () => {
     createdBy: new mongoose.Types.ObjectId(),
   });
 
+  test("projects get a short, random join code", () => {
+    const firstProject = new Project({
+      name: "First Project",
+      createdBy: new mongoose.Types.ObjectId(),
+    });
+    const secondProject = new Project({
+      name: "Second Project",
+      createdBy: new mongoose.Types.ObjectId(),
+    });
+
+    assert.match(firstProject.inviteCode, /^[a-f0-9]{12}$/);
+    assert.notEqual(firstProject.inviteCode, secondProject.inviteCode);
+  });
+
   assert.equal(project.name, "Trimmed Project");
 });
 

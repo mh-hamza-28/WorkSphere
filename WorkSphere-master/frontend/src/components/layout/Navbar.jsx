@@ -83,17 +83,20 @@ const Navbar = ({ onMenuToggle }) => {
                     </div>
                     {notification.targetUser && (
                       <div className="notification-meta">
-                        <span>{notification.targetUser.username}</span>
-                        <span>{notification.targetUser._id}</span>
+                        <span>
+                          {notification.targetUser.fullname || notification.targetUser.username}
+                        </span>
+                        <span>{notification.targetUser.email}</span>
                       </div>
                     )}
-                    {notification.type === 'project_invite' && notification.invitationStatus === 'pending' && (
+                    {(notification.type === 'project_invite' || notification.type === 'project_join_request') &&
+                      notification.invitationStatus === 'pending' && (
                       <div className="notification-actions">
                         <button onClick={(e) => { e.stopPropagation(); respondToInvite(notification._id, 'accept') }}>
-                          Accept
+                          {notification.type === 'project_join_request' ? 'Approve' : 'Accept'}
                         </button>
                         <button onClick={(e) => { e.stopPropagation(); respondToInvite(notification._id, 'reject') }}>
-                          Reject
+                          {notification.type === 'project_join_request' ? 'Decline' : 'Reject'}
                         </button>
                       </div>
                     )}

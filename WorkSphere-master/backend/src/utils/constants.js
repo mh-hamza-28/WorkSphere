@@ -10,6 +10,7 @@ export const AvailableUserRole = Object.values(UserRolesEnum);
 export const TaskStatusEnum = {
     TODO: "TODO",
     IN_PROGRESS: "IN_PROGRESS",
+    PENDING_APPROVAL: "PENDING_APPROVAL",
     DONE: "DONE"
 };
 

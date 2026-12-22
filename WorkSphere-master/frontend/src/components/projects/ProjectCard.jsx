@@ -4,14 +4,14 @@ import { useState } from 'react'
 import { format } from 'date-fns'
 import './ProjectCard.css'
 
-const ProjectCard = ({ project, onEdit, onDelete, isAdmin }) => {
+const ProjectCard = ({ project, onEdit, onDelete, isAdmin, isOwner }) => {
   const [showMenu, setShowMenu] = useState(false)
 
   const projectData = project.project || project
   const projectId = projectData._id || project.project?._id
 
   return (
-    <div className="project-card card">
+    <div className={`project-card card ${isOwner ? 'project-card-owner' : 'project-card-member'}`}>
       <div className="project-card-header">
         <div className="project-icon">
           <span>{projectData.name?.charAt(0).toUpperCase()}</span>
@@ -53,6 +53,9 @@ const ProjectCard = ({ project, onEdit, onDelete, isAdmin }) => {
         <div className="project-date">
           <Calendar size={12} />
           {projectData.createdAt && format(new Date(projectData.createdAt), 'MMM d, yyyy')}
+        </div>
+        <div className="project-owner">
+          Owner: {projectData.ownerName || 'Unknown'}
         </div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Eye, EyeOff, Mail, Lock, ArrowRight } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
@@ -16,10 +16,47 @@ const Login = () => {
   const [errors, setErrors] = useState({})
   const [verificationState, setVerificationState] = useState('idle')
   
-  const { login } = useAuth()
+  const { login, completeVerificationLogin } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const verified = searchParams.get('verified') === 'true'
+  const [verificationSession, setVerificationSession] = useState('')
+  const verificationPoll = useRef(null)
+
+  useEffect(() => {
+    if (!verificationSession) return undefined
+
+    let cancelled = false
+    let timeoutId
+    const checkVerification = async () => {
+      try {
+        if (!verificationPoll.current) {
+          verificationPoll.current = completeVerificationLogin(verificationSession)
+            .finally(() => { verificationPoll.current = null })
+        }
+        const result = await verificationPoll.current
+        if (result.verified) {
+          setVerificationSession('')
+          navigate('/dashboard')
+          return
+        }
+        if (!cancelled) timeoutId = window.setTimeout(checkVerification, 5000)
+      } catch (error) {
+        if (!cancelled) {
+          verificationPoll.current = null
+          setVerificationSession('')
+          setErrors({ general: error.response?.data?.message || 'Sign-in session expired. Please sign in again.' })
+          setVerificationState('idle')
+        }
+      }
+    }
+
+    checkVerification()
+    return () => {
+      cancelled = true
+      window.clearTimeout(timeoutId)
+    }
+  }, [verificationSession, completeVerificationLogin, navigate])
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -58,6 +95,11 @@ const Login = () => {
       navigate('/dashboard')
     } catch (error) {
       console.error('Login error:', error)
+      if (error.response?.data?.verificationSession) {
+        setVerificationSession(error.response.data.verificationSession)
+        setErrors({})
+        return
+      }
       
       // Handle backend validation errors array
       const backendErrors = error.response?.data?.errors
@@ -109,6 +151,20 @@ const Login = () => {
             <p className="auth-subtitle">Sign in to your WorkSphere account</p>
           </div>
 
+          {verificationSession && (
+            <div className="auth-success" role="status">
+              Email verification is pending. This page will sign you in automatically as soon as
+              you verify your email on any device.
+              <button
+                type="button"
+                className="auth-inline-action"
+                onClick={() => setVerificationSession('')}
+              >
+                Cancel waiting
+              </button>
+            </div>
+          )}
+
           {errors.general && (
             <div className="auth-error">
               <p>{errors.general}</p>
@@ -140,7 +196,7 @@ const Login = () => {
             </div>
           )}
 
-          {verified && !errors.general && (
+          {verified && !errors.general && !verificationSession && (
             <div className="auth-success">Email verified. You can sign in now.</div>
           )}
 
@@ -156,7 +212,7 @@ const Login = () => {
                   placeholder="Enter your email"
                   value={formData.email}
                   onChange={handleChange}
-                  disabled={loading}
+                  disabled={loading || Boolean(verificationSession)}
                 />
               </div>
               {errors.email && <span className="form-error">{errors.email}</span>}
@@ -173,7 +229,7 @@ const Login = () => {
                   placeholder="Enter your password"
                   value={formData.password}
                   onChange={handleChange}
-                  disabled={loading}
+                  disabled={loading || Boolean(verificationSession)}
                 />
                 <button
                   type="button"
@@ -195,7 +251,7 @@ const Login = () => {
             <button 
               type="submit" 
               className="btn btn-primary btn-full"
-              disabled={loading}
+              disabled={loading || Boolean(verificationSession)}
             >
               {loading ? (
                 <Loader size="sm" />

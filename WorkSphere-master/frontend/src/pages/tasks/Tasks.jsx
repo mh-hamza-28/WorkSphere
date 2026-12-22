@@ -2,10 +2,12 @@ import { useState, useEffect } from 'react'
 import { Plus, Search, Filter, CheckSquare, FolderKanban } from 'lucide-react'
 import { useProjects } from '../../hooks/useProjects.js'
 import { useTasks } from '../../hooks/useTasks.js'
+import { useAuth } from '../../context/AuthContext.jsx'
 import projectService from '../../services/projectService.js'
 import TaskCard from '../../components/tasks/TaskCard.jsx'
 import Modal from '../../components/common/Modal.jsx'
 import Loader from '../../components/common/Loader.jsx'
+import toast from 'react-hot-toast'
 import './Tasks.css'
 
 const toDateTimeInputValue = (value) => {
@@ -17,16 +19,29 @@ const toDateTimeInputValue = (value) => {
 
 const Tasks = () => {
   const { projects } = useProjects()
+  const { user } = useAuth()
   const [selectedProject, setSelectedProject] = useState('')
   const [currentMembers, setCurrentMembers] = useState([])
-  const { tasks, loading, createTask, updateTask, deleteTask, assignTask, changeTaskStatus } = useTasks(selectedProject)
+  const {
+    tasks,
+    loading,
+    createTask,
+    updateTask,
+    deleteTask,
+    assignTask,
+    changeTaskStatus,
+    submitTaskForReview,
+    reviewTask,
+  } = useTasks(selectedProject)
   
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [isEditModalOpen, setIsEditTaskModalOpen] = useState(false)
+  const [isSubmitReviewModalOpen, setIsSubmitReviewModalOpen] = useState(false)
   const [selectedTask, setSelectedTask] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const [submissionDescription, setSubmissionDescription] = useState('')
   
   const [taskForm, setTaskForm] = useState({ 
     title: '', 
@@ -41,6 +56,12 @@ const Tasks = () => {
       setSelectedProject(projects[0].project?._id || projects[0]._id)
     }
   }, [projects, selectedProject])
+
+  const selectedProjectRecord = projects.find((project) => {
+    const projectData = project.project || project
+    return projectData._id === selectedProject
+  })
+  const isAdmin = selectedProjectRecord?.role === 'admin'
 
   useEffect(() => {
     const fetchMembers = async () => {
@@ -97,6 +118,35 @@ const Tasks = () => {
     }
   }
 
+  const openSubmitReviewModal = (task) => {
+    setSelectedTask(task)
+    setSubmissionDescription(task.description || '')
+    setIsSubmitReviewModalOpen(true)
+  }
+
+  const handleSubmitTaskForReview = async (event) => {
+    event.preventDefault()
+    setSubmitting(true)
+    try {
+      await submitTaskForReview(selectedTask._id, submissionDescription)
+      setIsSubmitReviewModalOpen(false)
+      setSelectedTask(null)
+      setSubmissionDescription('')
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not submit this task for review')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleReviewTask = async (taskId, action) => {
+    try {
+      await reviewTask(taskId, action)
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not review this task')
+    }
+  }
+
   const openEditTaskModal = (task) => {
     setSelectedTask(task)
     setTaskForm({
@@ -112,6 +162,7 @@ const Tasks = () => {
   const todoCount = tasks.filter(t => t.status === 'TODO').length
   const inProgressCount = tasks.filter(t => t.status === 'IN_PROGRESS').length
   const doneCount = tasks.filter(t => t.status === 'DONE').length
+  const pendingApprovalCount = tasks.filter(t => t.status === 'PENDING_APPROVAL').length
 
   return (
     <div className="tasks-page">
@@ -120,13 +171,15 @@ const Tasks = () => {
           <h1 className="page-title">Tasks</h1>
           <p className="page-subtitle">Manage and track all your tasks</p>
         </div>
-        <button 
-          className="btn btn-primary" 
-          onClick={() => setIsCreateModalOpen(true)}
-          disabled={!selectedProject}
-        >
-          <Plus size={18} /> New Task
-        </button>
+        {isAdmin && (
+          <button
+            className="btn btn-primary"
+            onClick={() => setIsCreateModalOpen(true)}
+            disabled={!selectedProject}
+          >
+            <Plus size={18} /> New Task
+          </button>
+        )}
       </div>
 
       <div className="tasks-toolbar">
@@ -170,6 +223,7 @@ const Tasks = () => {
               <option value="all">All Status</option>
               <option value="TODO">To Do</option>
               <option value="IN_PROGRESS">In Progress</option>
+              <option value="PENDING_APPROVAL">Pending approval</option>
               <option value="DONE">Done</option>
             </select>
           </div>
@@ -192,6 +246,11 @@ const Tasks = () => {
             <span className="stat-dot done" />
             <span className="stat-label">Done:</span>
             <span className="stat-value">{doneCount}</span>
+          </div>
+          <div className="stat-item">
+            <span className="stat-dot pending" />
+            <span className="stat-label">Pending approval:</span>
+            <span className="stat-value">{pendingApprovalCount}</span>
           </div>
         </div>
       )}
@@ -217,7 +276,7 @@ const Tasks = () => {
               ? 'Try adjusting your filters'
               : 'Create your first task to get started'}
           </p>
-          {!searchTerm && statusFilter === 'all' && (
+          {isAdmin && !searchTerm && statusFilter === 'all' && (
             <button className="btn btn-primary" onClick={() => setIsCreateModalOpen(true)}>
               <Plus size={18} /> Create Task
             </button>
@@ -230,16 +289,56 @@ const Tasks = () => {
               key={task._id}
               task={task}
               projectMembers={currentMembers}
+              isAdmin={isAdmin}
+              currentUserId={user?._id}
               onEdit={openEditTaskModal}
               onDelete={handleDeleteTask}
               onStatusChange={changeTaskStatus}
               onAssign={assignTask}
+              onSubmitForReview={openSubmitReviewModal}
+              onReview={handleReviewTask}
             />
           ))}
         </div>
       )}
 
       <Modal
+        isOpen={isSubmitReviewModalOpen}
+        onClose={() => {
+          setIsSubmitReviewModalOpen(false)
+          setSelectedTask(null)
+        }}
+        title="Submit task for review"
+      >
+        <form onSubmit={handleSubmitTaskForReview} className="task-form">
+          <p>
+            Submit a description of the completed work for an administrator to review. Approval
+            marks the task as done.
+          </p>
+          <div className="form-group">
+            <label className="form-label">Work description *</label>
+            <textarea
+              className="form-textarea"
+              value={submissionDescription}
+              onChange={(event) => setSubmissionDescription(event.target.value)}
+              placeholder="Describe the work completed"
+              rows={5}
+              required
+              maxLength={2000}
+            />
+          </div>
+          <div className="form-actions">
+            <button type="button" className="btn btn-secondary" onClick={() => setIsSubmitReviewModalOpen(false)}>
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={submitting || !submissionDescription.trim()}>
+              {submitting ? <Loader size="sm" /> : 'Submit for review'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {isAdmin && <Modal
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         title="Create Task"
@@ -290,7 +389,6 @@ const Tasks = () => {
             >
               <option value="TODO">To Do</option>
               <option value="IN_PROGRESS">In Progress</option>
-              <option value="DONE">Done</option>
             </select>
           </div>
           <div className="form-group">
@@ -311,9 +409,9 @@ const Tasks = () => {
             </button>
           </div>
         </form>
-      </Modal>
+      </Modal>}
 
-      <Modal
+      {isAdmin && <Modal
         isOpen={isEditModalOpen}
         onClose={() => setIsEditTaskModalOpen(false)}
         title="Edit Task"
@@ -364,7 +462,7 @@ const Tasks = () => {
             >
               <option value="TODO">To Do</option>
               <option value="IN_PROGRESS">In Progress</option>
-              <option value="DONE">Done</option>
+              {selectedTask?.status === 'DONE' && <option value="DONE">Done</option>}
             </select>
           </div>
           <div className="form-group">
@@ -385,7 +483,7 @@ const Tasks = () => {
             </button>
           </div>
         </form>
-      </Modal>
+      </Modal>}
     </div>
   )
 }

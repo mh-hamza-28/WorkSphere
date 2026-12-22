@@ -15,6 +15,7 @@ import VerifyEmail from './pages/auth/VerifyEmail.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Projects from './pages/projects/Projects.jsx'
 import ProjectDetails from './pages/projects/ProjectDetails.jsx'
+import ProjectLogs from './pages/projects/ProjectLogs.jsx'
 import Tasks from './pages/tasks/Tasks.jsx'
 import Profile from './pages/Profile.jsx'
 import NotFound from './pages/NotFound.jsx'
@@ -73,6 +74,7 @@ function App() {
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/projects" element={<Projects />} />
           <Route path="/projects/:projectId" element={<ProjectDetails />} />
+          <Route path="/projects/:projectId/logs" element={<ProjectLogs />} />
           <Route path="/tasks" element={<Tasks />} />
           <Route path="/profile" element={<Profile />} />
         </Route>

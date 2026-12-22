@@ -14,6 +14,11 @@ const authService = {
     return response.data.data || response.data
   },
 
+  completeVerificationLogin: async (verificationSession) => {
+    const response = await api.post('/auth/complete-verification-login', { verificationSession })
+    return response.data.data || response.data
+  },
+
   logout: async () => {
     const response = await api.post('/auth/logout')
     localStorage.removeItem('accessToken')

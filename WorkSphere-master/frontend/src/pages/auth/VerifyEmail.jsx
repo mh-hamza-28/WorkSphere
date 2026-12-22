@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { CheckCircle } from 'lucide-react'
 import authService from '../../services/authService.js'
@@ -7,24 +7,40 @@ import './Auth.css'
 
 const VerifyEmail = () => {
   const { token } = useParams()
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [verified, setVerified] = useState(false)
   const [error, setError] = useState('')
+  const verificationRequest = useRef(null)
 
-  const handleVerify = async () => {
+  const handleVerify = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
       await authService.verifyEmail(token)
       setVerified(true)
+      return true
     } catch (requestError) {
       setError(
         requestError.response?.data?.message || 'Email verification failed. Please request a new link.',
       )
+      return false
     } finally {
       setLoading(false)
     }
-  }
+  }, [token])
+
+  useEffect(() => {
+    let active = true
+    if (verificationRequest.current?.token !== token) {
+      verificationRequest.current = { token, promise: handleVerify() }
+    }
+    verificationRequest.current.promise.then((succeeded) => {
+      if (active) setVerified(succeeded)
+    }).finally(() => {
+      if (active) setLoading(false)
+    })
+    return () => { active = false }
+  }, [handleVerify, token])
 
   return (
     <div className="auth-page">
@@ -48,19 +64,24 @@ const VerifyEmail = () => {
               <div className="success-icon">
                 <CheckCircle size={48} />
               </div>
-              <Link to="/login" className="btn btn-primary btn-full">
-                Continue to login
+              <p className="auth-success" role="status">
+                Your email is verified. If you started signing in on another device, that device
+                will sign you in automatically.
+              </p>
+              <Link to="/login" className="btn btn-secondary btn-full">
+                Sign in on this device
               </Link>
             </div>
           ) : (
             <>
+              {loading && <Loader />}
               <button
                 type="button"
                 className="btn btn-primary btn-full"
                 onClick={handleVerify}
                 disabled={loading}
               >
-                {loading ? <Loader size="sm" /> : 'Verify email'}
+                {loading ? <Loader size="sm" /> : 'Retry verification'}
               </button>
               <div className="auth-footer">
                 <Link to="/login" className="auth-link">

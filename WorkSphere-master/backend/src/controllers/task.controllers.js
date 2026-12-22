@@ -9,13 +9,24 @@ import { Project } from "../models/project.models.js";
 import { createNotification } from "../services/notification.service.js";
 import { NotificationTypeEnum } from "../models/notification.model.js";
 import { UserRolesEnum } from "../utils/constants.js";
+import { logProjectActivity } from "../services/activitylog.service.js";
 
-const checkProjectAccess = async (projectId, userId) => {
-  const member = await ProjectMember.findOne({
+const getProjectMembership = async (projectId, userId) =>
+  ProjectMember.findOne({
     project: new mongoose.Types.ObjectId(projectId),
-    user: new mongoose.Types.ObjectId(userId)
+    user: new mongoose.Types.ObjectId(userId),
   });
-  return !!member;
+
+const checkProjectAccess = async (projectId, userId) =>
+  Boolean(await getProjectMembership(projectId, userId));
+
+const requireProjectAdmin = async (projectId, userId) => {
+  const member = await getProjectMembership(projectId, userId);
+  if (!member) throw new ApiError(403, "Access denied to this project");
+  if (member.role !== UserRolesEnum.ADMIN) {
+    throw new ApiError(403, "Only project administrators can perform this action");
+  }
+  return member;
 };
 
 const ensureAssigneeIsProjectMember = async (projectId, userId) => {
@@ -92,8 +103,10 @@ export const createTask = asyncHandler(async (req, res) => {
   const { projectId } = req.params;
   const { title, description, assignedTo, status, deadline } = req.body;
   
-  const hasAccess = await checkProjectAccess(projectId, req.user._id);
-  if (!hasAccess) throw new ApiError(403, "Access denied to this project");
+  await requireProjectAdmin(projectId, req.user._id);
+  if (status === "DONE") {
+    throw new ApiError(400, "Tasks can only be marked done by approving a submission");
+  }
 
   let assignedToId = assignedTo ? new mongoose.Types.ObjectId(assignedTo) : null;
   await ensureAssigneeIsProjectMember(projectId, assignedToId);
@@ -106,6 +119,12 @@ export const createTask = asyncHandler(async (req, res) => {
     assignedTo: assignedToId,
     createdBy: req.user._id,
     deadline: deadline ? new Date(deadline) : null,
+  });
+  await logProjectActivity({
+    project: projectId,
+    actor: req.user._id,
+    action: "task.created",
+    details: `Created task "${task.title}".`,
   });
 
   if (assignedToId) {
@@ -122,8 +141,13 @@ export const updateTask = asyncHandler(async (req, res) => {
 
   const existingTask = await Task.findById(taskId);
   if (!existingTask) throw new ApiError(404, "Task not found");
-  const hasAccess = await checkProjectAccess(existingTask.project, req.user._id);
-  if (!hasAccess) throw new ApiError(403, "Access denied to this project");
+  await requireProjectAdmin(existingTask.project, req.user._id);
+  if (existingTask.status === "PENDING_APPROVAL") {
+    throw new ApiError(409, "Review this task submission before editing the task");
+  }
+  if (status === "DONE" && existingTask.status !== "DONE") {
+    throw new ApiError(409, "Tasks can only be marked done by approving a submission");
+  }
   if (status !== undefined && !["TODO", "IN_PROGRESS", "DONE"].includes(status)) {
     throw new ApiError(400, "Invalid status");
   }
@@ -165,6 +189,14 @@ export const updateTask = asyncHandler(async (req, res) => {
     { new: true },
   );
   if (!task) throw new ApiError(404, "Task not found");
+  await logProjectActivity({
+    project: task.project,
+    actor: req.user._id,
+    action: status !== undefined && status !== existingTask.status ? "task.status_changed" : "task.updated",
+    details: status !== undefined && status !== existingTask.status
+      ? `Changed "${task.title}" status to ${status}.`
+      : `Updated task "${task.title}".`,
+  });
 
   if (assignedToId && (assignmentChanged || deadlineChanged)) {
     const project = await Project.findById(task.project);
@@ -178,11 +210,16 @@ export const deleteTask = asyncHandler(async (req, res) => {
   const { taskId } = req.params;
   const existingTask = await Task.findById(taskId);
   if (!existingTask) throw new ApiError(404, "Task not found");
-  const hasAccess = await checkProjectAccess(existingTask.project, req.user._id);
-  if (!hasAccess) throw new ApiError(403, "Access denied to this project");
+  await requireProjectAdmin(existingTask.project, req.user._id);
 
   const task = await Task.findByIdAndDelete(taskId);
   if (!task) throw new ApiError(404, "Task not found");
+  await logProjectActivity({
+    project: existingTask.project,
+    actor: req.user._id,
+    action: "task.deleted",
+    details: `Deleted task "${existingTask.title}".`,
+  });
   
   // also delete related subtasks
   await Subtask.deleteMany({ task: new mongoose.Types.ObjectId(taskId) });
@@ -197,8 +234,7 @@ export const assignTask = asyncHandler(async (req, res) => {
   let assignedToId = assignedTo ? new mongoose.Types.ObjectId(assignedTo) : null;
   const existingTask = await Task.findById(taskId);
   if (!existingTask) throw new ApiError(404, "Task not found");
-  const hasAccess = await checkProjectAccess(existingTask.project, req.user._id);
-  if (!hasAccess) throw new ApiError(403, "Access denied to this project");
+  await requireProjectAdmin(existingTask.project, req.user._id);
 
   const assignmentChanged =
     (existingTask.assignedTo?.toString() || "") !== (assignedToId?.toString() || "");
@@ -214,6 +250,14 @@ export const assignTask = asyncHandler(async (req, res) => {
 
   const task = await Task.findByIdAndUpdate(taskId, update, { new: true });
   if (!task) throw new ApiError(404, "Task not found");
+  if (assignmentChanged || deadline !== undefined) {
+    await logProjectActivity({
+      project: task.project,
+      actor: req.user._id,
+      action: "task.assigned",
+      details: `Updated assignment or deadline for "${task.title}".`,
+    });
+  }
 
   if (assignedToId) {
     const project = await Project.findById(task.project);
@@ -267,13 +311,147 @@ export const changeTaskStatus = asyncHandler(async (req, res) => {
 
   const existingTask = await Task.findById(taskId);
   if (!existingTask) throw new ApiError(404, "Task not found");
-  const hasAccess = await checkProjectAccess(existingTask.project, req.user._id);
-  if (!hasAccess) throw new ApiError(403, "Access denied to this project");
+  const membership = await getProjectMembership(existingTask.project, req.user._id);
+  if (!membership) throw new ApiError(403, "Access denied to this project");
+  if (
+    membership.role === UserRolesEnum.ADMIN &&
+    status === "DONE" &&
+    existingTask.status !== "DONE"
+  ) {
+    throw new ApiError(409, "Tasks can only be marked done by approving a submission");
+  }
+
+  if (membership.role !== UserRolesEnum.ADMIN) {
+    const isAssignedToUser =
+      existingTask.assignedTo?.toString() === req.user._id.toString();
+    if (!isAssignedToUser) {
+      throw new ApiError(403, "Members can only update tasks assigned to them");
+    }
+    if (existingTask.status !== "TODO" || status !== "IN_PROGRESS") {
+      throw new ApiError(403, "Members can only acknowledge a To Do task");
+    }
+  }
 
   const task = await Task.findByIdAndUpdate(taskId, { status }, { new: true });
   if (!task) throw new ApiError(404, "Task not found");
+  await logProjectActivity({
+    project: task.project,
+    actor: req.user._id,
+    action: "task.status_changed",
+    details: `Changed "${task.title}" status to ${status}.`,
+  });
 
   res.status(200).json(new ApiResponse(200, task, "Task status updated successfully"));
+});
+
+export const submitTaskForReview = asyncHandler(async (req, res) => {
+  const { taskId } = req.params;
+  const { description } = req.body;
+  const task = await Task.findById(taskId);
+  if (!task) throw new ApiError(404, "Task not found");
+
+  const membership = await getProjectMembership(task.project, req.user._id);
+  if (!membership) throw new ApiError(403, "Access denied to this project");
+  if (membership.role === UserRolesEnum.ADMIN) {
+    throw new ApiError(403, "Administrators do not submit tasks for review");
+  }
+  if (task.assignedTo?.toString() !== req.user._id.toString()) {
+    throw new ApiError(403, "Members can only update tasks assigned to them");
+  }
+  if (task.status !== "IN_PROGRESS") {
+    throw new ApiError(409, "Only an in-progress task can be submitted for review");
+  }
+
+  const updatedTask = await Task.findByIdAndUpdate(
+    taskId,
+    {
+      status: "PENDING_APPROVAL",
+      pendingDescription: description,
+    },
+    { new: true, runValidators: true },
+  );
+  if (!updatedTask) throw new ApiError(404, "Task not found");
+
+  const admins = await getProjectAdminIds(task.project);
+  await Promise.all(
+    admins.map((adminId) =>
+      createNotification({
+        recipient: adminId,
+        actor: req.user._id,
+        targetUser: req.user._id,
+        project: task.project,
+        task: task._id,
+        type: NotificationTypeEnum.TASK_REVIEW_REQUESTED,
+        title: "Task submitted for review",
+        message: `${req.user.fullname || req.user.username} submitted "${task.title}" for approval.`,
+      }),
+    ),
+  );
+  await logProjectActivity({
+    project: task.project,
+    actor: req.user._id,
+    action: "task.review_requested",
+    details: `Submitted "${task.title}" for administrator review.`,
+  });
+
+  res.status(200).json(new ApiResponse(200, updatedTask, "Task submitted for review"));
+});
+
+export const reviewTask = asyncHandler(async (req, res) => {
+  const { taskId } = req.params;
+  const { action } = req.body;
+  const task = await Task.findById(taskId);
+  if (!task) throw new ApiError(404, "Task not found");
+  await requireProjectAdmin(task.project, req.user._id);
+  if (task.status !== "PENDING_APPROVAL" || !task.pendingDescription) {
+    throw new ApiError(409, "This task does not have a pending submission");
+  }
+
+  const approved = action === "approve";
+  const updatedTask = await Task.findByIdAndUpdate(
+    taskId,
+    {
+      $set: {
+        ...(approved ? { description: task.pendingDescription } : {}),
+        status: approved ? "DONE" : "IN_PROGRESS",
+      },
+      $unset: { pendingDescription: 1 },
+    },
+    { new: true, runValidators: true },
+  );
+  if (!updatedTask) throw new ApiError(404, "Task not found");
+
+  if (task.assignedTo) {
+    await createNotification({
+      recipient: task.assignedTo,
+      actor: req.user._id,
+      targetUser: task.assignedTo,
+      project: task.project,
+      task: task._id,
+      type: approved
+        ? NotificationTypeEnum.TASK_APPROVED
+        : NotificationTypeEnum.TASK_CHANGES_REQUESTED,
+      title: approved ? "Task approved" : "Task needs changes",
+      message: approved
+        ? `Your task "${task.title}" was approved.`
+        : `Your task "${task.title}" needs changes. Update its description and submit it again.`,
+    });
+  }
+
+  await logProjectActivity({
+    project: task.project,
+    actor: req.user._id,
+    action: approved ? "task.approved" : "task.changes_requested",
+    details: `${approved ? "Approved" : "Requested changes to"} "${task.title}".`,
+  });
+
+  res.status(200).json(
+    new ApiResponse(
+      200,
+      updatedTask,
+      approved ? "Task approved" : "Changes requested",
+    ),
+  );
 });
 
 // Subtask Controllers
@@ -282,13 +460,18 @@ export const createSubtask = asyncHandler(async (req, res) => {
   const { title } = req.body;
   const task = await Task.findById(taskId);
   if (!task) throw new ApiError(404, "Task not found");
-  const hasAccess = await checkProjectAccess(task.project, req.user._id);
-  if (!hasAccess) throw new ApiError(403, "Access denied to this project");
+  await requireProjectAdmin(task.project, req.user._id);
 
   const subtask = await Subtask.create({
     title,
     task: new mongoose.Types.ObjectId(taskId),
     createdBy: req.user._id
+  });
+  await logProjectActivity({
+    project: task.project,
+    actor: req.user._id,
+    action: "subtask.created",
+    details: `Added subtask "${subtask.title}" to "${task.title}".`,
   });
 
   res.status(201).json(new ApiResponse(201, subtask, "Subtask created successfully"));
@@ -298,28 +481,38 @@ export const updateSubtask = asyncHandler(async (req, res) => {
   const { subtaskId } = req.params;
   const { title } = req.body;
 
-  const existingSubtask = await Subtask.findById(subtaskId).populate("task", "project");
+  const existingSubtask = await Subtask.findById(subtaskId).populate("task", "project title");
   if (!existingSubtask) throw new ApiError(404, "Subtask not found");
   if (!existingSubtask.task) throw new ApiError(404, "Task not found");
-  const hasAccess = await checkProjectAccess(existingSubtask.task.project, req.user._id);
-  if (!hasAccess) throw new ApiError(403, "Access denied to this project");
+  await requireProjectAdmin(existingSubtask.task.project, req.user._id);
 
   const subtask = await Subtask.findByIdAndUpdate(subtaskId, { title }, { new: true });
   if (!subtask) throw new ApiError(404, "Subtask not found");
+  await logProjectActivity({
+    project: existingSubtask.task.project,
+    actor: req.user._id,
+    action: "subtask.updated",
+    details: `Updated a subtask in "${existingSubtask.task.title || "a task"}".`,
+  });
 
   res.status(200).json(new ApiResponse(200, subtask, "Subtask updated successfully"));
 });
 
 export const deleteSubtask = asyncHandler(async (req, res) => {
   const { subtaskId } = req.params;
-  const existingSubtask = await Subtask.findById(subtaskId).populate("task", "project");
+  const existingSubtask = await Subtask.findById(subtaskId).populate("task", "project title");
   if (!existingSubtask) throw new ApiError(404, "Subtask not found");
   if (!existingSubtask.task) throw new ApiError(404, "Task not found");
-  const hasAccess = await checkProjectAccess(existingSubtask.task.project, req.user._id);
-  if (!hasAccess) throw new ApiError(403, "Access denied to this project");
+  await requireProjectAdmin(existingSubtask.task.project, req.user._id);
 
   const subtask = await Subtask.findByIdAndDelete(subtaskId);
   if (!subtask) throw new ApiError(404, "Subtask not found");
+  await logProjectActivity({
+    project: existingSubtask.task.project,
+    actor: req.user._id,
+    action: "subtask.deleted",
+    details: `Deleted a subtask from "${existingSubtask.task.title || "a task"}".`,
+  });
 
   res.status(200).json(new ApiResponse(200, subtask, "Subtask deleted successfully"));
 });
@@ -328,14 +521,19 @@ export const markSubtaskComplete = asyncHandler(async (req, res) => {
   const { subtaskId } = req.params;
   const { isCompleted } = req.body;
 
-  const existingSubtask = await Subtask.findById(subtaskId).populate("task", "project");
+  const existingSubtask = await Subtask.findById(subtaskId).populate("task", "project title");
   if (!existingSubtask) throw new ApiError(404, "Subtask not found");
   if (!existingSubtask.task) throw new ApiError(404, "Task not found");
-  const hasAccess = await checkProjectAccess(existingSubtask.task.project, req.user._id);
-  if (!hasAccess) throw new ApiError(403, "Access denied to this project");
+  await requireProjectAdmin(existingSubtask.task.project, req.user._id);
 
   const subtask = await Subtask.findByIdAndUpdate(subtaskId, { isCompleted: !!isCompleted }, { new: true });
   if (!subtask) throw new ApiError(404, "Subtask not found");
+  await logProjectActivity({
+    project: existingSubtask.task.project,
+    actor: req.user._id,
+    action: "subtask.status_changed",
+    details: `${isCompleted ? "Completed" : "Reopened"} a subtask in "${existingSubtask.task.title || "a task"}".`,
+  });
 
   res.status(200).json(new ApiResponse(200, subtask, "Subtask completion status updated successfully"));
 });

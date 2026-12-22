@@ -20,7 +20,7 @@ const token = req.cookies?.accessToken ||
        (token, 
         process.env.ACCESS_TOKEN_SECRET
        );
-       const user = await User.findById(decodedToken?._id).select("-password -refreshToken -emailverificationToken -emailverificationExpiry"
+       const user = await User.findById(decodedToken?._id).select("-password -refreshToken -emailverificationToken -emailverificationExpiry -loginVerificationToken -loginVerificationExpiry"
        );
     if(!user){
         throw new ApiError(401, "invalid access token");

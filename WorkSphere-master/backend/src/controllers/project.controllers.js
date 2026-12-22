@@ -8,6 +8,9 @@ import mongoose from "mongoose";
 import { AvailableUserRole, UserRolesEnum } from "../utils/constants.js";
 import { Notification, NotificationTypeEnum } from "../models/notification.model.js";
 import { createNotification } from "../services/notification.service.js";
+import { logProjectActivity } from "../services/activitylog.service.js";
+import { ActivityLog } from "../models/activitylog.model.js";
+import crypto from "crypto";
 
 const getProjects = asyncHandler(async (req, res) => {
   const projects = await ProjectMember.aggregate([
@@ -36,10 +39,25 @@ const getProjects = asyncHandler(async (req, res) => {
       },
     },
     {
+      $lookup: {
+        from: "users",
+        localField: "project.createdBy",
+        foreignField: "_id",
+        as: "projectOwner",
+      },
+    },
+    {
       $addFields: {
         "project.members": {
           $size: "$projectMembers",
         },
+        "project.ownerName": {
+          $ifNull: [
+            { $arrayElemAt: ["$projectOwner.fullname", 0] },
+            { $ifNull: [{ $arrayElemAt: ["$projectOwner.username", 0] }, "Project owner"] },
+          ],
+        },
+        "project.isOwner": { $eq: ["$project.createdBy", "$user"] },
       },
     },
     {
@@ -51,6 +69,8 @@ const getProjects = asyncHandler(async (req, res) => {
           members: 1,
           createdAt: 1,
           createdBy: 1,
+          ownerName: 1,
+          isOwner: 1,
         },
         role: 1,
         _id: 0,
@@ -65,11 +85,26 @@ const getProjects = asyncHandler(async (req, res) => {
 
 const getProjectById = asyncHandler(async (req, res) => {
   const { projectId } = req.params;
-  const project = await Project.findById(projectId);
+  let project = await Project.findById(projectId);
 
   if (!project) {
     throw new ApiError(404, "Project not found");
   }
+  const membership = await ProjectMember.findOne({
+    project: new mongoose.Types.ObjectId(projectId),
+    user: new mongoose.Types.ObjectId(req.user._id),
+  });
+  if (!membership) throw new ApiError(403, "Access denied to this project");
+  if (
+    membership.role === UserRolesEnum.ADMIN &&
+    (!project.inviteCode || project.$isDefault("inviteCode"))
+  ) {
+    project.inviteCode = crypto.randomBytes(6).toString("hex");
+    await project.save({ validateBeforeSave: false });
+  }
+  project = project.toObject();
+  project.role = membership.role;
+  if (membership.role !== UserRolesEnum.ADMIN) delete project.inviteCode;
 
   return res
     .status(200)
@@ -99,6 +134,12 @@ const createProject = asyncHandler(async (req, res) => {
     title: "New project created",
     message: `${project.name} was created by ${req.user.fullname || req.user.username}.`,
   });
+  await logProjectActivity({
+    project: project._id,
+    actor: req.user._id,
+    action: "project.created",
+    details: `Created project "${project.name}".`,
+  });
 
   return res
     .status(201)
@@ -121,6 +162,12 @@ const updateProject = asyncHandler(async (req, res) => {
   if (!project) {
     throw new ApiError(404, "Project not found");
   }
+  await logProjectActivity({
+    project: project._id,
+    actor: req.user._id,
+    action: "project.updated",
+    details: `Updated project "${project.name}".`,
+  });
   return res
     .status(200)
     .json(new ApiResponse(200, project, "Project updated successfully"));
@@ -133,6 +180,12 @@ const deleteProject = asyncHandler(async (req, res) => {
   if (!project) {
     throw new ApiError(404, "Project not found");
   }
+  await logProjectActivity({
+    project: project._id,
+    actor: req.user._id,
+    action: "project.deleted",
+    details: `Deleted project "${project.name}".`,
+  });
   return res
     .status(200)
     .json(new ApiResponse(200, project, "Project deleted successfully"));
@@ -188,10 +241,109 @@ const addMembersToProject = asyncHandler(async (req, res) => {
     role,
     invitationStatus: "pending",
   });
+  await logProjectActivity({
+    project: projectId,
+    actor: req.user._id,
+    action: "member.invited",
+    details: `Invited ${user.fullname || user.username || user.email} to the project.`,
+  });
 
   return res
     .status(201)
     .json(new ApiResponse(201, invite, "Project request sent to user"));
+});
+
+const getProjectByInviteCode = asyncHandler(async (req, res) => {
+  const { inviteCode } = req.params;
+  const project = await Project.findOne(
+    inviteCode.length === 24
+      ? { $or: [{ inviteCode: inviteCode.toLowerCase() }, { _id: inviteCode }] }
+      : { inviteCode: inviteCode.toLowerCase() },
+  ).populate("createdBy", "fullname username");
+
+  if (!project) throw new ApiError(404, "Project code not found");
+
+  return res.status(200).json(
+    new ApiResponse(
+      200,
+      {
+        _id: project._id,
+        name: project.name,
+        description: project.description,
+        createdAt: project.createdAt,
+        ownerName: project.createdBy?.fullname || project.createdBy?.username || "Project owner",
+      },
+      "Project found",
+    ),
+  );
+});
+
+const requestToJoinProject = asyncHandler(async (req, res) => {
+  const { inviteCode } = req.params;
+  const project = await Project.findOne(
+    inviteCode.length === 24
+      ? { $or: [{ inviteCode: inviteCode.toLowerCase() }, { _id: inviteCode }] }
+      : { inviteCode: inviteCode.toLowerCase() },
+  );
+  if (!project) throw new ApiError(404, "Project code not found");
+
+  const existingMember = await ProjectMember.findOne({
+    user: req.user._id,
+    project: project._id,
+  });
+  if (existingMember) throw new ApiError(409, "You are already a project member");
+
+  const existingRequest = await Notification.findOne({
+    targetUser: req.user._id,
+    project: project._id,
+    type: NotificationTypeEnum.PROJECT_JOIN_REQUEST,
+    invitationStatus: "pending",
+  });
+  if (existingRequest) throw new ApiError(409, "Your request to join this project is pending");
+
+  const admins = await ProjectMember.find({
+    project: project._id,
+    role: UserRolesEnum.ADMIN,
+  }).select("user");
+  if (admins.length === 0) throw new ApiError(409, "This project has no available administrators");
+
+  const notifications = await Promise.all(
+    admins.map(({ user }) =>
+      createNotification({
+        recipient: user,
+        actor: req.user._id,
+        targetUser: req.user._id,
+        project: project._id,
+        type: NotificationTypeEnum.PROJECT_JOIN_REQUEST,
+        title: "Project join request",
+        message: `${req.user.fullname || req.user.username} requested to join ${project.name}.`,
+        role: UserRolesEnum.MEMBER,
+        invitationStatus: "pending",
+      }),
+    ),
+  );
+  await logProjectActivity({
+    project: project._id,
+    actor: req.user._id,
+    action: "member.join_requested",
+    details: `${req.user.fullname || req.user.username} requested to join the project.`,
+  });
+
+  return res
+    .status(201)
+    .json(new ApiResponse(201, notifications[0], "Join request sent to project administrators"));
+});
+
+const getProjectActivityLogs = asyncHandler(async (req, res) => {
+  const logs = await ActivityLog.find({
+    project: req.params.projectId,
+  })
+    .sort({ createdAt: -1 })
+    .limit(200)
+    .populate("actor", "fullname username email")
+    .lean();
+
+  return res.status(200).json(new ApiResponse(200, logs, "Project activity logs fetched"));
 });
 
 const getProjectMembers = asyncHandler(async (req, res) => {
@@ -270,6 +422,7 @@ const updateMemberRole = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Project member not found");
   }
 
+  const previousRole = projectMember.role;
   projectMember = await ProjectMember.findByIdAndUpdate(
     projectMember._id,
     {
@@ -283,6 +436,13 @@ const updateMemberRole = asyncHandler(async (req, res) => {
   }
 
   const project = await Project.findById(projectId);
+  await logProjectActivity({
+    project: projectId,
+    actor: req.user._id,
+    action: "member.role_updated",
+    details: `Changed a project member's role from ${previousRole} to ${newRole} in ${project?.name || "the project"}.`,
+  });
+
   await createNotification({
     recipient: userId,
     actor: req.user._id,
@@ -316,6 +476,14 @@ const deleteMember = asyncHandler(async (req, res) => {
   if (!projectMember) {
     throw new ApiError(400, "Project member not found");
   }
+  const removedUser = await User.findById(userId).select("fullname username email");
+  const project = await Project.findById(projectId);
+  await logProjectActivity({
+    project: projectId,
+    actor: req.user._id,
+    action: "member.removed",
+    details: `Removed ${removedUser?.fullname || removedUser?.username || removedUser?.email || "a member"} from the project.`,
+  });
 
   projectMember = await ProjectMember.findByIdAndDelete(projectMember._id);
 
@@ -344,4 +512,7 @@ export {
   updateProject,
   deleteProject,
   updateMemberRole,
+  getProjectByInviteCode,
+  requestToJoinProject,
+  getProjectActivityLogs,
 };

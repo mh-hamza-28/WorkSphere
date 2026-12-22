@@ -9,12 +9,16 @@ import {
   updateProject,
   deleteProject,
   updateMemberRole,
+  getProjectByInviteCode,
+  requestToJoinProject,
+  getProjectActivityLogs,
 } from "../controllers/project.controllers.js";
 import { validate } from "../middlewares/validator.middleware.js";
 import {
   addMemberToProjectSchema,
   createProjectSchema,
   projectIdSchema,
+  projectInviteCodeSchema,
   projectMemberSchema,
   updateMemberRoleSchema,
 } from "../validators/validator.js";
@@ -27,6 +31,11 @@ import { inviteLimiter } from "../middlewares/rateLimit.middleware.js";
 
 const router = Router();
 router.use(verifyJWT);
+
+router
+  .route("/join/:inviteCode")
+  .get(validate(projectInviteCodeSchema), getProjectByInviteCode)
+  .post(inviteLimiter, validate(projectInviteCodeSchema), requestToJoinProject);
 
 router
   .route("/")
@@ -43,6 +52,14 @@ router
     updateProject,
   )
   .delete(validate(projectIdSchema), validateProjectPermission([UserRolesEnum.ADMIN]), deleteProject);
+
+router
+  .route("/:projectId/logs")
+  .get(
+    validate(projectIdSchema),
+    validateProjectPermission([UserRolesEnum.ADMIN]),
+    getProjectActivityLogs,
+  );
 
 router
   .route("/:projectId/members")

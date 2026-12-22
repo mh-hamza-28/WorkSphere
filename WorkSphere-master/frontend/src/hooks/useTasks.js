@@ -99,6 +99,20 @@ export const useTasks = (projectId) => {
     }
   }
 
+  const submitTaskForReview = async (taskId, description) => {
+    const response = await taskService.submitTaskForReview(taskId, description)
+    toast.success('Task submitted for administrator review')
+    await fetchTasks()
+    return response
+  }
+
+  const reviewTask = async (taskId, action) => {
+    const response = await taskService.reviewTask(taskId, action)
+    toast.success(action === 'approve' ? 'Task approved and completed' : 'Changes requested')
+    await fetchTasks()
+    return response
+  }
+
   return {
     tasks,
     loading,
@@ -109,6 +123,8 @@ export const useTasks = (projectId) => {
     deleteTask,
     assignTask,
     changeTaskStatus,
+    submitTaskForReview,
+    reviewTask,
   }
 }
 

@@ -34,6 +34,12 @@ export const loginSchema = schema({
   },
 });
 
+export const verificationLoginSchema = schema({
+  body: {
+    verificationSession: z.string().regex(/^[a-f0-9]{64}$/, "Invalid sign-in session"),
+  },
+});
+
 export const resendEmailVerificationSchema = schema({
   body: {
     email: z.string().trim().toLowerCase().email("Invalid email").optional(),
@@ -78,6 +84,12 @@ export const createProjectSchema = schema({
 export const projectIdSchema = schema({
   params: {
     projectId: objectId,
+  },
+});
+
+export const projectInviteCodeSchema = schema({
+  params: {
+    inviteCode: z.string().regex(/^(?:[a-fA-F0-9]{12}|[a-fA-F0-9]{24})$/, "Invalid project code"),
   },
 });
 
@@ -162,6 +174,24 @@ export const taskStatusSchema = schema({
   },
   body: {
     status: taskStatus,
+  },
+});
+
+export const submitTaskForReviewSchema = schema({
+  params: {
+    taskId: objectId,
+  },
+  body: {
+    description: z.string().trim().min(1, "Task description is required").max(2000),
+  },
+});
+
+export const reviewTaskSchema = schema({
+  params: {
+    taskId: objectId,
+  },
+  body: {
+    action: z.enum(["approve", "request_changes"]),
   },
 });
 

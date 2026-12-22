@@ -1,12 +1,18 @@
-import { useState } from 'react'
-import { Plus, Search, FolderKanban } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { Plus, Search, FolderKanban, Link2 } from 'lucide-react'
+import { format } from 'date-fns'
 import { useProjects } from '../../hooks/useProjects.js'
+import projectService from '../../services/projectService.js'
 import ProjectCard from '../../components/projects/ProjectCard.jsx'
 import Modal from '../../components/common/Modal.jsx'
 import Loader from '../../components/common/Loader.jsx'
+import toast from 'react-hot-toast'
 import './Projects.css'
 
 const Projects = () => {
+  const location = useLocation()
+  const navigate = useNavigate()
   const { projects, loading, createProject, updateProject, deleteProject } = useProjects()
   const [searchTerm, setSearchTerm] = useState('')
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
@@ -15,6 +21,56 @@ const Projects = () => {
   const [selectedProject, setSelectedProject] = useState(null)
   const [formData, setFormData] = useState({ name: '', description: '' })
   const [submitting, setSubmitting] = useState(false)
+  const [isJoinModalOpen, setIsJoinModalOpen] = useState(false)
+  const [inviteValue, setInviteValue] = useState('')
+  const [inviteProject, setInviteProject] = useState(null)
+
+  useEffect(() => {
+    if (location.state?.openJoinModal) {
+      setIsJoinModalOpen(true)
+      navigate(location.pathname, { replace: true, state: null })
+    }
+  }, [location.pathname, location.state, navigate])
+
+  const getInviteCode = (value) => {
+    const match = value.trim().match(/(?:\/join\/)?([a-f0-9]{12}|[a-f0-9]{24})\/?$/i)
+    return match?.[1]
+  }
+
+  const handleProjectLookup = async (e) => {
+    e.preventDefault()
+    const inviteCode = getInviteCode(inviteValue)
+    if (!inviteCode) {
+      toast.error('Enter a valid project code or invitation link')
+      return
+    }
+    setSubmitting(true)
+    try {
+      setInviteProject(await projectService.getProjectByInviteCode(inviteCode))
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Project could not be found')
+      setInviteProject(null)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleJoinProject = async () => {
+    const inviteCode = getInviteCode(inviteValue)
+    if (!inviteCode) return
+    setSubmitting(true)
+    try {
+      await projectService.requestToJoinProject(inviteCode)
+      toast.success('Join request sent to project administrators')
+      setInviteProject(null)
+      setInviteValue('')
+      setIsJoinModalOpen(false)
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not request to join this project')
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   const filteredProjects = projects.filter(project => {
     const projectData = project.project || project
@@ -91,9 +147,14 @@ const Projects = () => {
           <h1 className="page-title">Projects</h1>
           <p className="page-subtitle">Manage and organize your projects</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setIsCreateModalOpen(true)}>
-          <Plus size={18} /> New Project
-        </button>
+        <div className="page-header-actions">
+          <button className="btn btn-secondary" onClick={() => setIsJoinModalOpen(true)}>
+            <Link2 size={18} /> Join with link
+          </button>
+          <button className="btn btn-primary" onClick={() => setIsCreateModalOpen(true)}>
+            <Plus size={18} /> New Project
+          </button>
+        </div>
       </div>
 
       <div className="projects-toolbar">
@@ -139,10 +200,71 @@ const Projects = () => {
               onEdit={openEditModal}
               onDelete={openDeleteModal}
               isAdmin={project.role === 'admin'}
+              isOwner={project.project?.isOwner}
             />
           ))}
         </div>
       )}
+
+      <Modal
+        isOpen={isJoinModalOpen}
+        onClose={() => {
+          setIsJoinModalOpen(false)
+          setInviteProject(null)
+          setInviteValue('')
+        }}
+        title="Join a project"
+      >
+        <form onSubmit={handleProjectLookup} className="project-form">
+          <div className="form-group">
+            <label className="form-label">Project link or code</label>
+            <input
+              type="text"
+              className="form-input"
+              value={inviteValue}
+              onChange={(e) => {
+                setInviteValue(e.target.value)
+                setInviteProject(null)
+              }}
+              placeholder="Paste an invitation link or enter its code"
+              required
+            />
+          </div>
+          <div className="form-actions">
+            <button type="button" className="btn btn-secondary" onClick={() => {
+              setIsJoinModalOpen(false)
+              setInviteProject(null)
+              setInviteValue('')
+            }}>
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={submitting}>
+              {submitting ? <Loader size="sm" /> : 'Find project'}
+            </button>
+          </div>
+          {inviteProject && (
+            <div className="join-project-preview">
+              <h3>{inviteProject.name}</h3>
+              <p>{inviteProject.description || 'No description'}</p>
+              <dl>
+                <div><dt>Owner</dt><dd>{inviteProject.ownerName}</dd></div>
+                <div>
+                  <dt>Created</dt>
+                  <dd>{format(new Date(inviteProject.createdAt), 'MMM d, yyyy')}</dd>
+                </div>
+              </dl>
+              <button
+                type="button"
+                className="btn btn-primary btn-full"
+                onClick={handleJoinProject}
+                disabled={submitting}
+              >
+                {submitting ? <Loader size="sm" /> : 'Request to join'}
+              </button>
+            </div>
+          )}
+        </form>
+      </Modal>
 
       <Modal
         isOpen={isCreateModalOpen}

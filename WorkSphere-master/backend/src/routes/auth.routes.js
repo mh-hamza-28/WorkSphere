@@ -1,5 +1,5 @@
 import express from "express";
-import {registerUser,Login,LogoutUser, refreshAccessToken,forgotPasswordRequest, getCurrentUser,resetForgottenPassword, verifyEmail, redirectToEmailVerification, changeCurrentPassword, resendEmailVerification} from "../controllers/auth.controllers.js";
+import {registerUser,Login,completeVerificationLogin,LogoutUser, refreshAccessToken,forgotPasswordRequest, getCurrentUser,resetForgottenPassword, verifyEmail, redirectToEmailVerification, changeCurrentPassword, resendEmailVerification} from "../controllers/auth.controllers.js";
 import { validate } from "../middlewares/validator.middleware.js";
 import {
   changePasswordSchema,
@@ -9,6 +9,7 @@ import {
   resendEmailVerificationSchema,
   resetPasswordSchema,
   verifyEmailSchema,
+  verificationLoginSchema,
 } from "../validators/validator.js";
 import { verifyJWT } from "../middlewares/auth.middleware.js";
 import { authLimiter } from "../middlewares/rateLimit.middleware.js";
@@ -29,6 +30,7 @@ router.route("/register").post(authLimiter, validate(registerSchema), registerUs
 
 // login route
 router.route("/login").post(authLimiter, validate(loginSchema), Login);
+router.route("/complete-verification-login").post(validate(verificationLoginSchema), completeVerificationLogin);
 
 // verify email route
 router.route("/verify-email/:verificationToken")

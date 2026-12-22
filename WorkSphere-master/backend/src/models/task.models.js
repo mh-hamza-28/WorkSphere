@@ -13,8 +13,12 @@ const taskSchema = new Schema(
     },
     status: {
       type: String,
-      enum: ["TODO", "IN_PROGRESS", "DONE"],
+      enum: ["TODO", "IN_PROGRESS", "PENDING_APPROVAL", "DONE"],
       default: "TODO",
+    },
+    pendingDescription: {
+      type: String,
+      trim: true,
     },
     attachments:{
      type:[{

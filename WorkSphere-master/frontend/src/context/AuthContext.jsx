@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react'
+import { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import authService from '../services/authService.js'
 
 const AuthContext = createContext(null)
@@ -44,6 +44,18 @@ export const AuthProvider = ({ children }) => {
     }
   }
 
+  const completeVerificationLogin = useCallback(async (verificationSession) => {
+    const response = await authService.completeVerificationLogin(verificationSession)
+    if (response?.user && response?.accessToken) {
+      setUser(response.user)
+      setIsAuthenticated(true)
+      localStorage.setItem('user', JSON.stringify(response.user))
+      localStorage.setItem('accessToken', response.accessToken)
+      return { verified: true }
+    }
+    return { verified: false }
+  }, [])
+
   const register = async (userData) => {
     try {
       return await authService.register(userData)
@@ -85,6 +97,7 @@ export const AuthProvider = ({ children }) => {
     isAuthenticated,
     loading,
     login,
+    completeVerificationLogin,
     register,
     logout,
     refreshUser,

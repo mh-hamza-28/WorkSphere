@@ -4,7 +4,7 @@ import { logger } from "../utils/logger.js";
 
 // Prefer IPv4 for outbound connections
 dns.setDefaultResultOrder("ipv4first");
-
+dns.setServers(["8.8.8.8", "8.8.4.4"]);
 
 const connectDB = async () => {
   try {

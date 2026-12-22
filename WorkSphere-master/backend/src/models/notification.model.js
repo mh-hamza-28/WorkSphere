@@ -5,9 +5,15 @@ export const NotificationTypeEnum = {
   PROJECT_INVITE: "project_invite",
   PROJECT_INVITE_ACCEPTED: "project_invite_accepted",
   PROJECT_INVITE_REJECTED: "project_invite_rejected",
+  PROJECT_JOIN_REQUEST: "project_join_request",
+  PROJECT_JOIN_APPROVED: "project_join_approved",
+  PROJECT_JOIN_REJECTED: "project_join_rejected",
   ROLE_ASSIGNED: "role_assigned",
   TASK_ASSIGNED: "task_assigned",
   TASK_DEADLINE_REMINDER: "task_deadline_reminder",
+  TASK_REVIEW_REQUESTED: "task_review_requested",
+  TASK_APPROVED: "task_approved",
+  TASK_CHANGES_REQUESTED: "task_changes_requested",
 };
 
 const notificationSchema = new Schema(

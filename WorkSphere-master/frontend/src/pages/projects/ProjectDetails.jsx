@@ -4,10 +4,13 @@ import {
   ArrowLeft, 
   Users, 
   Plus, 
-  Trash2
+  Trash2,
+  ClipboardList,
+  Copy
 } from 'lucide-react'
 import { useProject } from '../../hooks/useProjects.js'
 import { useTasks } from '../../hooks/useTasks.js'
+import { useAuth } from '../../context/AuthContext.jsx'
 import TaskCard from '../../components/tasks/TaskCard.jsx'
 import Modal from '../../components/common/Modal.jsx'
 import Loader from '../../components/common/Loader.jsx'
@@ -24,6 +27,7 @@ const toDateTimeInputValue = (value) => {
 const ProjectDetails = () => {
   const { projectId } = useParams()
   const navigate = useNavigate()
+  const { user } = useAuth()
   
   const { project, members, loading: projectLoading, addMember, removeMember } = useProject(projectId)
   const { 
@@ -33,20 +37,25 @@ const ProjectDetails = () => {
     updateTask, 
     deleteTask, 
     assignTask, 
-    changeTaskStatus 
+    changeTaskStatus,
+    submitTaskForReview,
+    reviewTask,
   } = useTasks(projectId)
 
   const [activeTab, setActiveTab] = useState('tasks')
   const [isAddMemberModalOpen, setIsAddMemberModalOpen] = useState(false)
   const [isCreateTaskModalOpen, setIsCreateTaskModalOpen] = useState(false)
   const [isEditTaskModalOpen, setIsEditTaskModalOpen] = useState(false)
+  const [isSubmitReviewModalOpen, setIsSubmitReviewModalOpen] = useState(false)
   const [selectedTask, setSelectedTask] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const [submissionDescription, setSubmissionDescription] = useState('')
   
   const [memberForm, setMemberForm] = useState({ email: '', role: 'member' })
   const [taskForm, setTaskForm] = useState({ title: '', description: '', assignedTo: '', status: 'TODO', deadline: '' })
 
   const loading = projectLoading || tasksLoading
+  const isAdmin = project?.role === 'admin'
 
   const handleAddMember = async (e) => {
     e.preventDefault()
@@ -56,7 +65,11 @@ const ProjectDetails = () => {
       setIsAddMemberModalOpen(false)
       setMemberForm({ email: '', role: 'member' })
     } catch (error) {
-      toast.error(error.response?.data?.message || 'User does not exist')
+      toast.error(
+        error.response?.status === 404
+          ? 'No WorkSphere account exists for that email. Share the project join code instead.'
+          : error.response?.data?.message || 'Could not add project member',
+      )
     } finally {
       setSubmitting(false)
     }
@@ -107,6 +120,35 @@ const ProjectDetails = () => {
     await changeTaskStatus(taskId, status)
   }
 
+  const openSubmitReviewModal = (task) => {
+    setSelectedTask(task)
+    setSubmissionDescription(task.description || '')
+    setIsSubmitReviewModalOpen(true)
+  }
+
+  const handleSubmitTaskForReview = async (event) => {
+    event.preventDefault()
+    setSubmitting(true)
+    try {
+      await submitTaskForReview(selectedTask._id, submissionDescription)
+      setIsSubmitReviewModalOpen(false)
+      setSelectedTask(null)
+      setSubmissionDescription('')
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not submit this task for review')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleReviewTask = async (taskId, action) => {
+    try {
+      await reviewTask(taskId, action)
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not review this task')
+    }
+  }
+
   const openEditTaskModal = (task) => {
     setSelectedTask(task)
     setTaskForm({
@@ -140,6 +182,7 @@ const ProjectDetails = () => {
 
   const todoTasks = tasks.filter(t => t.status === 'TODO')
   const inProgressTasks = tasks.filter(t => t.status === 'IN_PROGRESS')
+  const pendingApprovalTasks = tasks.filter(t => t.status === 'PENDING_APPROVAL')
   const doneTasks = tasks.filter(t => t.status === 'DONE')
 
   return (
@@ -159,11 +202,44 @@ const ProjectDetails = () => {
           </div>
         </div>
         <div className="project-actions">
-          <button className="btn btn-secondary" onClick={() => setIsAddMemberModalOpen(true)}>
-            <Users size={18} /> Members
-          </button>
+          {isAdmin && (
+            <>
+              <button className="btn btn-secondary" onClick={() => navigate(`/projects/${projectId}/logs`)}>
+                <ClipboardList size={18} /> Activity & notifications
+              </button>
+              <button className="btn btn-secondary" onClick={() => setIsAddMemberModalOpen(true)}>
+                <Users size={18} /> Add member
+              </button>
+            </>
+          )}
         </div>
       </div>
+
+      {isAdmin && project.inviteCode && (
+        <div className="project-invite-code">
+          <div>
+            <strong>Project join code</strong>
+            <p>Share this code with someone who does not have a WorkSphere account yet.</p>
+            <code>{project.inviteCode}</code>
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(
+                  `${window.location.origin}/projects?join=${project.inviteCode}`,
+                )
+                toast.success('Invitation link copied')
+              } catch {
+                toast.error('Could not copy the invitation link')
+              }
+            }}
+          >
+            <Copy size={16} /> Copy link
+          </button>
+        </div>
+      )}
 
       <div className="tabs">
         <button 
@@ -184,9 +260,11 @@ const ProjectDetails = () => {
         <div className="tasks-section">
           <div className="tasks-header">
             <h2 className="section-title">Tasks</h2>
-            <button className="btn btn-primary" onClick={() => setIsCreateTaskModalOpen(true)}>
-              <Plus size={18} /> Add Task
-            </button>
+            {isAdmin && (
+              <button className="btn btn-primary" onClick={() => setIsCreateTaskModalOpen(true)}>
+                <Plus size={18} /> Add Task
+              </button>
+            )}
           </div>
 
           <div className="kanban-board">
@@ -202,10 +280,14 @@ const ProjectDetails = () => {
                     key={task._id}
                     task={task}
                     projectMembers={members}
+                    isAdmin={isAdmin}
+                    currentUserId={user?._id}
                     onEdit={openEditTaskModal}
                     onDelete={handleDeleteTask}
                     onStatusChange={handleChangeTaskStatus}
                     onAssign={handleAssignTask}
+                    onSubmitForReview={openSubmitReviewModal}
+                    onReview={handleReviewTask}
                   />
                 ))}
               </div>
@@ -223,10 +305,39 @@ const ProjectDetails = () => {
                     key={task._id}
                     task={task}
                     projectMembers={members}
+                    isAdmin={isAdmin}
+                    currentUserId={user?._id}
                     onEdit={openEditTaskModal}
                     onDelete={handleDeleteTask}
                     onStatusChange={handleChangeTaskStatus}
                     onAssign={handleAssignTask}
+                    onSubmitForReview={openSubmitReviewModal}
+                    onReview={handleReviewTask}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="kanban-column">
+              <div className="kanban-header pending">
+                <span className="kanban-dot" />
+                <span>Pending approval</span>
+                <span className="kanban-count">{pendingApprovalTasks.length}</span>
+              </div>
+              <div className="kanban-tasks">
+                {pendingApprovalTasks.map(task => (
+                  <TaskCard
+                    key={task._id}
+                    task={task}
+                    projectMembers={members}
+                    isAdmin={isAdmin}
+                    currentUserId={user?._id}
+                    onEdit={openEditTaskModal}
+                    onDelete={handleDeleteTask}
+                    onStatusChange={handleChangeTaskStatus}
+                    onAssign={handleAssignTask}
+                    onSubmitForReview={openSubmitReviewModal}
+                    onReview={handleReviewTask}
                   />
                 ))}
               </div>
@@ -244,10 +355,14 @@ const ProjectDetails = () => {
                     key={task._id}
                     task={task}
                     projectMembers={members}
+                    isAdmin={isAdmin}
+                    currentUserId={user?._id}
                     onEdit={openEditTaskModal}
                     onDelete={handleDeleteTask}
                     onStatusChange={handleChangeTaskStatus}
                     onAssign={handleAssignTask}
+                    onSubmitForReview={openSubmitReviewModal}
+                    onReview={handleReviewTask}
                   />
                 ))}
               </div>
@@ -260,9 +375,11 @@ const ProjectDetails = () => {
         <div className="members-section">
           <div className="members-header">
             <h2 className="section-title">Project Members</h2>
-            <button className="btn btn-primary" onClick={() => setIsAddMemberModalOpen(true)}>
-              <Plus size={18} /> Add Member
-            </button>
+            {isAdmin && (
+              <button className="btn btn-primary" onClick={() => setIsAddMemberModalOpen(true)}>
+                <Plus size={18} /> Add Member
+              </button>
+            )}
           </div>
 
           <div className="members-list">
@@ -282,12 +399,15 @@ const ProjectDetails = () => {
                 <span className={`badge badge-${member.role}`}>
                   {member.role}
                 </span>
-                <button 
-                  className="member-remove"
-                  onClick={() => handleRemoveMember(member)}
-                >
-                  <Trash2 size={16} />
-                </button>
+                {isAdmin && member.role !== 'admin' && (
+                  <button
+                    className="member-remove"
+                    onClick={() => handleRemoveMember(member)}
+                    aria-label={`Remove ${member.user?.fullname || member.user?.username || 'member'}`}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -328,6 +448,42 @@ const ProjectDetails = () => {
             </button>
             <button type="submit" className="btn btn-primary" disabled={submitting}>
               {submitting ? <Loader size="sm" /> : 'Add Member'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        isOpen={isSubmitReviewModalOpen}
+        onClose={() => {
+          setIsSubmitReviewModalOpen(false)
+          setSelectedTask(null)
+        }}
+        title="Submit task for review"
+      >
+        <form onSubmit={handleSubmitTaskForReview} className="task-form">
+          <p>
+            Submit a description of the completed work for an administrator to review. Approval
+            marks the task as done.
+          </p>
+          <div className="form-group">
+            <label className="form-label">Work description *</label>
+            <textarea
+              className="form-textarea"
+              value={submissionDescription}
+              onChange={(event) => setSubmissionDescription(event.target.value)}
+              placeholder="Describe the work completed"
+              rows={5}
+              required
+              maxLength={2000}
+            />
+          </div>
+          <div className="form-actions">
+            <button type="button" className="btn btn-secondary" onClick={() => setIsSubmitReviewModalOpen(false)}>
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={submitting || !submissionDescription.trim()}>
+              {submitting ? <Loader size="sm" /> : 'Submit for review'}
             </button>
           </div>
         </form>
@@ -384,7 +540,6 @@ const ProjectDetails = () => {
             >
               <option value="TODO">To Do</option>
               <option value="IN_PROGRESS">In Progress</option>
-              <option value="DONE">Done</option>
             </select>
           </div>
           <div className="form-group">
@@ -458,7 +613,7 @@ const ProjectDetails = () => {
             >
               <option value="TODO">To Do</option>
               <option value="IN_PROGRESS">In Progress</option>
-              <option value="DONE">Done</option>
+              {selectedTask?.status === 'DONE' && <option value="DONE">Done</option>}
             </select>
           </div>
           <div className="form-group">

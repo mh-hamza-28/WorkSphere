@@ -4,6 +4,7 @@ import {
   FolderKanban, 
   CheckSquare, 
   Plus, 
+  Link2,
   ArrowRight,
   Clock,
   CheckCircle2
@@ -55,9 +56,14 @@ const Dashboard = () => {
           <h1 className="page-title">Dashboard</h1>
           <p className="page-subtitle">Welcome back! Here's what's happening with your projects.</p>
         </div>
-        <Link to="/projects" className="btn btn-primary">
-          <Plus size={18} /> New Project
-        </Link>
+        <div className="page-header-actions">
+          <Link to="/projects" state={{ openJoinModal: true }} className="btn btn-secondary">
+            <Link2 size={18} /> Join with link
+          </Link>
+          <Link to="/projects" className="btn btn-primary">
+            <Plus size={18} /> New Project
+          </Link>
+        </div>
       </div>
 
       <div className="stats-grid">
@@ -131,6 +137,7 @@ const Dashboard = () => {
                   key={project.project?._id || project._id} 
                   project={project}
                   isAdmin={project.role === 'admin'}
+                  isOwner={project.project?.isOwner}
                 />
               ))}
             </div>

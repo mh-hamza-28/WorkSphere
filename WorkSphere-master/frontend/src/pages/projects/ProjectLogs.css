@@ -1,0 +1,84 @@
+.project-logs-page {
+  animation: fadeIn 0.3s ease;
+}
+
+.project-logs-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 320px) minmax(190px, 240px);
+  gap: 1rem;
+  align-items: center;
+  margin-bottom: 1.25rem;
+  padding: 1rem;
+  background: var(--white);
+  border: 1px solid var(--gray-100);
+  border-radius: var(--border-radius);
+  box-shadow: var(--shadow);
+}
+
+.project-logs-tabs {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.project-logs-tabs .tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.project-log-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.project-log-entry {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.project-log-entry-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.project-log-entry-heading time,
+.project-log-actor {
+  color: var(--gray-500);
+  font-size: 0.8125rem;
+}
+
+.project-log-entry p {
+  color: var(--gray-700);
+}
+
+.project-log-actor {
+  overflow-wrap: anywhere;
+}
+
+.project-log-entry.unread {
+  border-left: 4px solid var(--primary-color);
+}
+
+.project-log-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.project-logs-empty,
+.project-logs-error {
+  color: var(--gray-600);
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .project-logs-toolbar {
+    grid-template-columns: 1fr;
+  }
+
+  .project-logs-tabs {
+    overflow-x: auto;
+  }
+}

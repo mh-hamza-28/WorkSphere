@@ -13,6 +13,7 @@ Website url- https://workspheremanagement.netlify.app/
 
 ### Authentication & User Management
 - User registration with email verification
+- Automatic sign-in on the device waiting for email verification
 - Secure JWT-based authentication
 - Password reset functionality
 - User profile management
@@ -24,6 +25,8 @@ Website url- https://workspheremanagement.netlify.app/
 - Assign admin or member roles
 - View all your projects in one place
 - Project details with member list
+- Shareable project join codes with administrator-approved join requests
+- Project activity history and notifications for project administrators
 
 ### Task Management
 - Create, update, and delete tasks
@@ -196,6 +199,7 @@ in the frontend or commit them.
 |--------|----------|-------------|
 | POST | `/api/v1/auth/register` | Register new user |
 | POST | `/api/v1/auth/login` | User login |
+| POST | `/api/v1/auth/complete-verification-login` | Complete a pending sign-in after email verification |
 | POST | `/api/v1/auth/logout` | Logout user |
 | POST | `/api/v1/auth/current-user` | Get current user |
 | GET | `/api/v1/auth/verify-email/:token` | Redirect to email confirmation page without consuming the token |
@@ -216,6 +220,9 @@ in the frontend or commit them.
 | DELETE | `/api/v1/projects/:id` | Delete project |
 | GET | `/api/v1/projects/:id/members` | Get members |
 | POST | `/api/v1/projects/:id/members` | Add member |
+| GET | `/api/v1/projects/join/:inviteCode` | Preview a project using its join code |
+| POST | `/api/v1/projects/join/:inviteCode` | Request to join a project |
+| GET | `/api/v1/projects/:id/logs` | Read project activity (project admins only) |
 | PUT | `/api/v1/projects/:id/members/:userId` | Update role |
 | DELETE | `/api/v1/projects/:id/members/:userId` | Remove member |
 
@@ -239,7 +246,7 @@ in the frontend or commit them.
 | GET | `/api/v1/notifications` | List notifications |
 | PATCH | `/api/v1/notifications/read-all` | Mark all notifications read |
 | PATCH | `/api/v1/notifications/:id/read` | Mark a notification read |
-| POST | `/api/v1/notifications/:id/respond` | Accept or reject a project invitation |
+| POST | `/api/v1/notifications/:id/respond` | Accept/reject an invitation or approve/decline a join request |
 
 ## Project Structure
 
@@ -341,6 +348,13 @@ npm run preview  # Preview production build
 - Confirm the Gmail API is enabled for the Google Cloud project.
 - Check the Gmail OAuth environment variable names in Render; keep their values
   private.
+
+### Verification emails in spam
+- Send from the Gmail account authorized by the configured Gmail OAuth credentials.
+- For a custom sending domain, configure and verify SPF, DKIM, and DMARC with the
+  domain provider and make sure the Gmail sender address matches that domain.
+- Inbox placement also depends on the sender's reputation and recipient mail
+  provider; application code cannot guarantee that an email avoids spam.
 
 ## License
 

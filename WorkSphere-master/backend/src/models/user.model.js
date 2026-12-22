@@ -81,7 +81,14 @@ const userSchema = new Schema(
         emailverificationExpiry:
          {
                 type: Date,
-         }
+         },
+
+        loginVerificationToken: {
+            type: String,
+        },
+        loginVerificationExpiry: {
+            type: Date,
+        }
 
     },
 

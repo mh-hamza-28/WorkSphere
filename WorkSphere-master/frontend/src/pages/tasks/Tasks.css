@@ -146,6 +146,10 @@
   background: linear-gradient(135deg, #10b981 0%, #34d399 100%);
 }
 
+.stat-dot.pending {
+  background: linear-gradient(135deg, #8b5cf6 0%, #c084fc 100%);
+}
+
 .stat-label {
   font-size: 0.875rem;
   color: var(--gray-500);

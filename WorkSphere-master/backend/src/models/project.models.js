@@ -1,4 +1,5 @@
 import mongoose, { Schema } from "mongoose";
+import crypto from "crypto";
 
 const projectSchema = new Schema(
   {
@@ -10,6 +11,11 @@ const projectSchema = new Schema(
     },
     description: {
       type: String,
+    },
+    inviteCode: {
+      type: String,
+      unique: true,
+      default: () => crypto.randomBytes(6).toString("hex"),
     },
     createdBy: {
       type: Schema.Types.ObjectId,

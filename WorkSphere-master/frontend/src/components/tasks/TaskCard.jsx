@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { 
-  Calendar, 
-  User, 
-  CheckCircle2, 
-  Circle, 
+import {
+  Calendar,
+  User,
+  CheckCircle2,
+  Circle,
   Clock,
   MoreVertical,
   Edit,
@@ -13,20 +13,24 @@ import {
   ChevronUp,
   Plus,
   CheckSquare,
-  X
+  X,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { useSubtasks } from '../../hooks/useTasks.js'
 import toast from 'react-hot-toast'
 import './TaskCard.css'
 
-const TaskCard = ({ 
-  task, 
+const TaskCard = ({
+  task,
   projectMembers,
-  onEdit, 
-  onDelete, 
-  onStatusChange, 
-  onAssign
+  isAdmin,
+  currentUserId,
+  onEdit,
+  onDelete,
+  onStatusChange,
+  onAssign,
+  onSubmitForReview,
+  onReview,
 }) => {
   const [showMenu, setShowMenu] = useState(false)
   const [showSubtasks, setShowSubtasks] = useState(false)
@@ -35,6 +39,9 @@ const TaskCard = ({
   const [editingSubtaskId, setEditingSubtaskId] = useState(null)
   const [editingSubtaskTitle, setEditingSubtaskTitle] = useState('')
   const { createSubtask, updateSubtask, deleteSubtask, markSubtaskComplete } = useSubtasks(task._id)
+
+  const assignedUserId = task.assignedTo?._id || task.assignedTo
+  const canUpdateTask = isAdmin === false && assignedUserId === currentUserId
 
   const runSubtaskAction = async (action, successMessage) => {
     try {
@@ -54,6 +61,8 @@ const TaskCard = ({
         return <span className="badge badge-todo">To Do</span>
       case 'IN_PROGRESS':
         return <span className="badge badge-inprogress">In Progress</span>
+      case 'PENDING_APPROVAL':
+        return <span className="badge badge-pending">Pending approval</span>
       case 'DONE':
         return <span className="badge badge-done">Done</span>
       default:
@@ -61,16 +70,24 @@ const TaskCard = ({
     }
   }
 
-  const completedSubtasks = task.subtasks?.filter(s => s.isCompleted).length || 0
+  const getStatusIcon = () => {
+    if (task.status === 'DONE') return <CheckCircle2 size={18} className="status-done" />
+    if (task.status === 'IN_PROGRESS' || task.status === 'PENDING_APPROVAL') {
+      return <Clock size={18} className="status-in_progress" />
+    }
+    return <Circle size={18} className="status-todo" />
+  }
+
+  const completedSubtasks = task.subtasks?.filter((subtask) => subtask.isCompleted).length || 0
   const totalSubtasks = task.subtasks?.length || 0
 
-  const handleAddSubtask = async (e) => {
-    e.preventDefault()
+  const handleAddSubtask = async (event) => {
+    event.preventDefault()
     if (!newSubtaskTitle.trim()) return
-    
+
     const created = await runSubtaskAction(
       () => createSubtask(newSubtaskTitle.trim()),
-      'Subtask created successfully'
+      'Subtask created successfully',
     )
     if (created) {
       setNewSubtaskTitle('')
@@ -78,13 +95,13 @@ const TaskCard = ({
     }
   }
 
-  const handleEditSubtask = async (e, subtaskId) => {
-    e.preventDefault()
+  const handleEditSubtask = async (event, subtaskId) => {
+    event.preventDefault()
     if (!editingSubtaskTitle.trim()) return
 
     const updated = await runSubtaskAction(
       () => updateSubtask(subtaskId, editingSubtaskTitle.trim()),
-      'Subtask updated successfully'
+      'Subtask updated successfully',
     )
     if (updated) {
       setEditingSubtaskId(null)
@@ -93,48 +110,42 @@ const TaskCard = ({
   }
 
   return (
-    <div className="task-card card">
+    <div className={`task-card card ${task.status === 'PENDING_APPROVAL' ? 'task-card-pending' : ''}`}>
       <div className="task-card-header">
         <div className="task-status-wrapper">
-          <button 
-            className="status-btn"
-            onClick={() => {
-              const statuses = ['TODO', 'IN_PROGRESS', 'DONE']
-              const currentIndex = statuses.indexOf(task.status)
-              const nextStatus = statuses[(currentIndex + 1) % statuses.length]
-              onStatusChange(task._id, nextStatus)
-            }}
-          >
-            {task.status === 'DONE' ? (
-              <CheckCircle2 size={18} className="status-done" />
-            ) : (
-              <Circle size={18} className={`status-${task.status.toLowerCase()}`} />
-            )}
-          </button>
+          <span className="status-indicator" aria-hidden="true">{getStatusIcon()}</span>
           {getStatusBadge(task.status)}
         </div>
 
-        <div className="task-menu">
-          <button className="menu-btn" onClick={() => setShowMenu(!showMenu)}>
-            <MoreVertical size={16} />
-          </button>
-          {showMenu && (
-            <div className="menu-dropdown">
-              <button onClick={() => { onEdit(task); setShowMenu(false) }}>
-                <Edit size={14} /> Edit
-              </button>
-              <button className="danger" onClick={() => { onDelete(task._id); setShowMenu(false) }}>
-                <Trash2 size={14} /> Delete
-              </button>
-            </div>
-          )}
-        </div>
+        {isAdmin && (
+          <div className="task-menu">
+            <button className="menu-btn" onClick={() => setShowMenu(!showMenu)} aria-label="Task actions">
+              <MoreVertical size={16} />
+            </button>
+            {showMenu && (
+              <div className="menu-dropdown">
+                {task.status !== 'PENDING_APPROVAL' && (
+                  <button onClick={() => { onEdit(task); setShowMenu(false) }}>
+                    <Edit size={14} /> Edit
+                  </button>
+                )}
+                <button className="danger" onClick={() => { onDelete(task._id); setShowMenu(false) }}>
+                  <Trash2 size={14} /> Delete
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="task-card-body">
         <h4 className="task-title">{task.title}</h4>
-        {task.description && (
-          <p className="task-description">{task.description}</p>
+        {task.description && <p className="task-description">{task.description}</p>}
+        {isAdmin && task.status === 'PENDING_APPROVAL' && (
+          <div className="task-pending-description">
+            <strong>Submitted for review</strong>
+            <p>{task.pendingDescription}</p>
+          </div>
         )}
       </div>
 
@@ -142,12 +153,15 @@ const TaskCard = ({
         <div className="task-assignee">
           <User size={14} />
           {task.assignedTo ? (
-            <span>{task.assignedTo.fullname || task.assignedTo.fullName || task.assignedTo.username || task.assignedTo.email}</span>
-          ) : (
-            <select 
+            <span>
+              {task.assignedTo.fullname || task.assignedTo.fullName || task.assignedTo.username || task.assignedTo.email}
+            </span>
+          ) : isAdmin ? (
+            <select
               className="assign-select"
-              onChange={(e) => onAssign(task._id, e.target.value)}
+              onChange={(event) => onAssign(task._id, event.target.value)}
               defaultValue=""
+              aria-label="Assign task"
             >
               <option value="">Assign to...</option>
               {projectMembers?.map((member) => (
@@ -156,6 +170,8 @@ const TaskCard = ({
                 </option>
               ))}
             </select>
+          ) : (
+            <span>Unassigned</span>
           )}
         </div>
 
@@ -172,12 +188,36 @@ const TaskCard = ({
         </div>
       )}
 
-      {totalSubtasks > 0 && (
+      {isAdmin && task.status === 'PENDING_APPROVAL' && (
+        <div className="task-review-actions">
+          <button className="btn btn-primary btn-sm" onClick={() => onReview(task._id, 'approve')}>
+            Approve & complete
+          </button>
+          <button className="btn btn-secondary btn-sm" onClick={() => onReview(task._id, 'request_changes')}>
+            Request changes
+          </button>
+        </div>
+      )}
+
+      {canUpdateTask && task.status === 'TODO' && (
+        <button className="btn btn-secondary btn-sm task-member-action" onClick={() => onStatusChange(task._id, 'IN_PROGRESS')}>
+          Acknowledge & start task
+        </button>
+      )}
+
+      {canUpdateTask && task.status === 'IN_PROGRESS' && (
+        <button className="btn btn-primary btn-sm task-member-action" onClick={() => onSubmitForReview(task)}>
+          Submit description for review
+        </button>
+      )}
+
+      {canUpdateTask && task.status === 'PENDING_APPROVAL' && (
+        <p className="task-review-pending">Waiting for a project administrator to review your submission.</p>
+      )}
+
+      {isAdmin && totalSubtasks > 0 && (
         <div className="task-subtasks-summary">
-          <button 
-            className="subtasks-toggle"
-            onClick={() => setShowSubtasks(!showSubtasks)}
-          >
+          <button className="subtasks-toggle" onClick={() => setShowSubtasks(!showSubtasks)}>
             <CheckSquare size={14} />
             <span>{completedSubtasks}/{totalSubtasks} subtasks</span>
             {showSubtasks ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -185,26 +225,26 @@ const TaskCard = ({
         </div>
       )}
 
-      {showSubtasks && (
+      {isAdmin && showSubtasks && (
         <div className="subtasks-list">
           {task.subtasks?.map((subtask) => (
             <div key={subtask._id} className={`subtask-item ${subtask.isCompleted ? 'completed' : ''}`}>
-              <button 
+              <button
                 className="subtask-checkbox"
                 onClick={() => runSubtaskAction(
                   () => markSubtaskComplete(subtask._id, !subtask.isCompleted),
-                  'Subtask status updated'
+                  'Subtask status updated',
                 )}
                 aria-label={subtask.isCompleted ? 'Mark subtask incomplete' : 'Mark subtask complete'}
               >
                 {subtask.isCompleted ? <CheckCircle2 size={14} /> : <Circle size={14} />}
               </button>
               {editingSubtaskId === subtask._id ? (
-                <form className="subtask-edit-form" onSubmit={(e) => handleEditSubtask(e, subtask._id)}>
+                <form className="subtask-edit-form" onSubmit={(event) => handleEditSubtask(event, subtask._id)}>
                   <input
                     className="subtask-input"
                     value={editingSubtaskTitle}
-                    onChange={(e) => setEditingSubtaskTitle(e.target.value)}
+                    onChange={(event) => setEditingSubtaskTitle(event.target.value)}
                     aria-label="Subtask title"
                     autoFocus
                   />
@@ -238,11 +278,11 @@ const TaskCard = ({
                   </button>
                 </>
               )}
-              <button 
+              <button
                 className="subtask-delete"
                 onClick={() => runSubtaskAction(
                   () => deleteSubtask(subtask._id),
-                  'Subtask deleted successfully'
+                  'Subtask deleted successfully',
                 )}
                 aria-label="Delete subtask"
               >
@@ -258,29 +298,27 @@ const TaskCard = ({
                 className="subtask-input"
                 placeholder="Enter subtask title..."
                 value={newSubtaskTitle}
-                onChange={(e) => setNewSubtaskTitle(e.target.value)}
+                onChange={(event) => setNewSubtaskTitle(event.target.value)}
                 autoFocus
                 onBlur={() => !newSubtaskTitle && setIsAddingSubtask(false)}
               />
             </form>
           ) : (
-            <button 
-              className="add-subtask-btn"
-              onClick={() => setIsAddingSubtask(true)}
-            >
+            <button className="add-subtask-btn" onClick={() => setIsAddingSubtask(true)}>
               <Plus size={14} /> Add subtask
             </button>
           )}
         </div>
       )}
 
-      {!showSubtasks && totalSubtasks === 0 && (
-        <button 
-          className="add-subtask-btn minimal"
-          onClick={() => setShowSubtasks(true)}
-        >
+      {isAdmin && !showSubtasks && totalSubtasks === 0 && (
+        <button className="add-subtask-btn minimal" onClick={() => setShowSubtasks(true)}>
           <Plus size={14} /> Add subtask
         </button>
+      )}
+
+      {!isAdmin && totalSubtasks > 0 && (
+        <span className="task-subtask-count">{totalSubtasks} subtasks</span>
       )}
     </div>
   )

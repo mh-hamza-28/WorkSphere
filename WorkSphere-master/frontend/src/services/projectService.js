@@ -11,6 +11,21 @@ const projectService = {
     return response.data.data || response.data
   },
 
+  getProjectByInviteCode: async (inviteCode) => {
+    const response = await api.get(`/projects/join/${inviteCode}`)
+    return response.data.data || response.data
+  },
+
+  requestToJoinProject: async (inviteCode) => {
+    const response = await api.post(`/projects/join/${inviteCode}`)
+    return response.data.data || response.data
+  },
+
+  getProjectLogs: async (projectId) => {
+    const response = await api.get(`/projects/${projectId}/logs`)
+    return response.data.data || response.data
+  },
+
   createProject: async (projectData) => {
     const response = await api.post('/projects', projectData)
     return response.data.data || response.data

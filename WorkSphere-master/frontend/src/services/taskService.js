@@ -31,6 +31,16 @@ const taskService = {
     return response.data.data || response.data
   },
 
+  submitTaskForReview: async (taskId, description) => {
+    const response = await api.post(`/tasks/${taskId}/submit`, { description })
+    return response.data.data || response.data
+  },
+
+  reviewTask: async (taskId, action) => {
+    const response = await api.post(`/tasks/${taskId}/review`, { action })
+    return response.data.data || response.data
+  },
+
   createSubtask: async (taskId, title) => {
     const response = await api.post(`/tasks/${taskId}/subtasks`, { title })
     return response.data.data || response.data

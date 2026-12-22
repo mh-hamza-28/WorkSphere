@@ -55,6 +55,12 @@ export const useNotifications = (isAuthenticated) => {
   }, [fetchNotifications])
 
   useEffect(() => {
+    const handleNotificationsChanged = () => fetchNotifications()
+    window.addEventListener('notifications:changed', handleNotificationsChanged)
+    return () => window.removeEventListener('notifications:changed', handleNotificationsChanged)
+  }, [fetchNotifications])
+
+  useEffect(() => {
     if (!isAuthenticated) return undefined
 
     let cancelled = false
@@ -68,7 +74,12 @@ export const useNotifications = (isAuthenticated) => {
         socketRef.current = socket
         socket.on('notification:new', (notification) => {
           setNotifications((current) => [notification, ...current])
-          if (notification.type?.startsWith('project_invite') || notification.type === 'role_assigned') {
+          window.dispatchEvent(new CustomEvent('notifications:changed'))
+          if (
+            notification.type?.startsWith('project_invite') ||
+            notification.type?.startsWith('project_join_') ||
+            notification.type === 'role_assigned'
+          ) {
             window.dispatchEvent(new CustomEvent('projects:changed', { detail: notification }))
           }
           if (notification.type?.startsWith('task_')) {
@@ -95,6 +106,7 @@ export const useNotifications = (isAuthenticated) => {
         notification._id === notificationId ? { ...notification, ...updated } : notification
       )
     )
+    window.dispatchEvent(new CustomEvent('notifications:changed'))
   }
 
   const markAllRead = async () => {
@@ -104,6 +116,7 @@ export const useNotifications = (isAuthenticated) => {
     )
     try {
       await notificationService.markAllRead()
+      window.dispatchEvent(new CustomEvent('notifications:changed'))
     } catch (error) {
       fetchNotifications()
       toast.error(error.response?.data?.message || 'Failed to mark notifications as read')
@@ -117,6 +130,7 @@ export const useNotifications = (isAuthenticated) => {
         notification._id === notificationId ? { ...notification, ...updated } : notification
       )
     )
+    window.dispatchEvent(new CustomEvent('notifications:changed'))
     window.dispatchEvent(new CustomEvent('projects:changed', { detail: updated }))
     toast.success(action === 'accept' ? 'Project invitation accepted' : 'Project invitation rejected')
   }
