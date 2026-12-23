@@ -80,3 +80,164 @@
     grid-template-columns: 1fr;
   }
 }
+
+.dashboard-page .stats-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.dashboard-page .stat-card-link {
+  position: relative;
+  min-width: 0;
+  padding: 18px 16px;
+  border: 1px solid var(--gray-200);
+  border-left: 4px solid var(--metric-color);
+  border-radius: 10px;
+  background: var(--card-background, var(--white));
+  box-shadow: var(--shadow-xs);
+  color: var(--text-primary);
+  text-decoration: none;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.dashboard-page .stat-card-link:hover {
+  border-color: var(--metric-color);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+.dashboard-page .stat-card-link:focus-visible {
+  outline: 2px solid var(--metric-color);
+  outline-offset: 3px;
+}
+
+.stat-card-projects {
+  --metric-color: #697f96;
+  --metric-tint: #eaf0f4;
+}
+
+.stat-card-tasks {
+  --metric-color: #398170;
+  --metric-tint: #e5f1ed;
+}
+
+.stat-card-completed {
+  --metric-color: #4b805d;
+  --metric-tint: #e8f1e8;
+}
+
+.stat-card-in-progress {
+  --metric-color: #a77a34;
+  --metric-tint: #f5efdf;
+}
+
+.dashboard-page .stat-card-link .stat-icon {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 9px;
+  background: var(--metric-tint);
+  color: var(--metric-color);
+}
+
+.dashboard-page .stat-card-link .stat-value {
+  color: var(--metric-color);
+  font-size: 1.55rem;
+  font-weight: 750;
+}
+
+.dashboard-page .stat-card-link .stat-label {
+  font-size: 0.78rem;
+}
+
+.stat-card-arrow {
+  margin-left: auto;
+  color: var(--metric-color);
+  opacity: 0.65;
+  transition: transform var(--transition-fast), opacity var(--transition-fast);
+}
+
+.stat-card-link:hover .stat-card-arrow {
+  opacity: 1;
+  transform: translateX(3px);
+}
+
+.dashboard-progress {
+  margin: 0 0 26px;
+  padding: 18px 20px;
+  border: 1px solid var(--gray-200);
+  border-radius: 10px;
+  background: var(--card-background, var(--white));
+}
+
+.dashboard-progress-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.dashboard-progress-heading .section-title {
+  margin-bottom: 3px;
+  font-size: 0.98rem;
+}
+
+.dashboard-progress-heading p {
+  color: var(--gray-500);
+  font-size: 0.82rem;
+}
+
+.dashboard-progress-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--gray-100);
+}
+
+.dashboard-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #4b805d;
+  transition: width 240ms ease;
+}
+
+:root[data-theme='dark'] .stat-card-projects {
+  --metric-color: #9eb4c9;
+  --metric-tint: #303b44;
+}
+
+:root[data-theme='dark'] .stat-card-tasks {
+  --metric-color: #86c3b4;
+  --metric-tint: #293d39;
+}
+
+:root[data-theme='dark'] .stat-card-completed {
+  --metric-color: #9bc69e;
+  --metric-tint: #2c3b30;
+}
+
+:root[data-theme='dark'] .stat-card-in-progress {
+  --metric-color: #d3b675;
+  --metric-tint: #40392b;
+}
+
+@media (max-width: 1050px) {
+  .dashboard-page .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .dashboard-page .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-progress-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

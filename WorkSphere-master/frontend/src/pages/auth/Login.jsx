@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Eye, EyeOff, Mail, Lock, ArrowRight } from 'lucide-react'
+import { Eye, EyeOff, Mail, Lock, ArrowRight, Sun, Moon } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
 import authService from '../../services/authService.js'
 import Loader from '../../components/common/Loader.jsx'
 import './Auth.css'
 
-const Login = () => {
+const Login = ({ theme, onThemeChange }) => {
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -151,6 +151,16 @@ const Login = () => {
     <div className="auth-page">
       <div className="auth-container">
         <div className="auth-card">
+          <button
+            type="button"
+            className="auth-theme-toggle"
+            onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
+            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+            title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+            aria-pressed={theme === 'dark'}
+          >
+            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
           <div className="auth-header">
             <div className="auth-logo">
               <span className="logo-icon">W</span>

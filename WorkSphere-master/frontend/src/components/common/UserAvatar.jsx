@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+
 const avatarColors = [
   { background: '#dbeafe', foreground: '#1e3a8a' },
   { background: '#dcfce7', foreground: '#166534' },
@@ -8,6 +10,19 @@ const avatarColors = [
   { background: '#e2e8f0', foreground: '#334155' },
 ]
 
+export const profileAvatarOptions = [
+  { value: 'initials', label: 'Initials', emoji: null },
+  { value: 'saved-photo', label: 'Saved photo', emoji: null },
+  { value: '🧭', label: 'Compass', emoji: '🧭' },
+  { value: '📊', label: 'Chart', emoji: '📊' },
+  { value: '🗂️', label: 'Files', emoji: '🗂️' },
+  { value: '🧩', label: 'Puzzle', emoji: '🧩' },
+  { value: '🌿', label: 'Leaf', emoji: '🌿' },
+  { value: '💡', label: 'Idea', emoji: '💡' },
+  { value: '⚙️', label: 'Settings', emoji: '⚙️' },
+  { value: '📚', label: 'Books', emoji: '📚' },
+]
+
 const getUserName = (user) =>
   user?.fullname || user?.fullName || user?.username || user?.email || 'User'
 
@@ -15,6 +30,39 @@ const compactText = (value) => String(value || '').replace(/[^a-z0-9]/gi, '')
 
 export const getAvatarUserKey = (user, index = 0) =>
   String(user?._id || user?.username || `${compactText(getUserName(user)) || 'User'}-${index}`)
+
+const avatarStorageKey = (user) => `worksphere-avatar:${getAvatarUserKey(user)}`
+
+export const getStoredAvatarChoice = (user) => {
+  if (!user || typeof window === 'undefined') return ''
+  try {
+    const savedChoice = window.localStorage.getItem(avatarStorageKey(user))
+    return profileAvatarOptions.some((option) => option.value === savedChoice) ? savedChoice : ''
+  } catch (error) {
+    console.error('Unable to read the saved profile avatar:', error)
+    return ''
+  }
+}
+
+export const saveAvatarChoice = (user, choice) => {
+  if (!user || !profileAvatarOptions.some((option) => option.value === choice)) {
+    throw new Error('Choose a valid profile avatar.')
+  }
+  if (typeof window === 'undefined') {
+    throw new Error('Profile avatar choices are only available in a browser.')
+  }
+
+  try {
+    window.localStorage.setItem(avatarStorageKey(user), choice)
+  } catch (error) {
+    console.error('Unable to save the profile avatar:', error)
+    throw new Error('Could not save your profile picture on this device.')
+  }
+
+  window.dispatchEvent(new CustomEvent('worksphere:avatar-choice', {
+    detail: { userKey: getAvatarUserKey(user) },
+  }))
+}
 
 export const getUserInitials = (user) => {
   const name = getUserName(user).trim()
@@ -86,6 +134,22 @@ const getAvatarColor = (user) => {
 
 const UserAvatar = ({ user, initials, className = 'user-avatar' }) => {
   const color = getAvatarColor(user)
+  const userKey = getAvatarUserKey(user)
+  const [avatarChoice, setAvatarChoice] = useState(() => getStoredAvatarChoice(user))
+
+  useEffect(() => {
+    setAvatarChoice(getStoredAvatarChoice(user))
+    const handleAvatarChange = (event) => {
+      if (event.detail?.userKey === userKey) {
+        setAvatarChoice(getStoredAvatarChoice(user))
+      }
+    }
+
+    window.addEventListener('worksphere:avatar-choice', handleAvatarChange)
+    return () => window.removeEventListener('worksphere:avatar-choice', handleAvatarChange)
+  }, [user, userKey])
+
+  const selectedEmoji = profileAvatarOptions.find((option) => option.value === avatarChoice)?.emoji
 
   return (
     <div
@@ -93,7 +157,9 @@ const UserAvatar = ({ user, initials, className = 'user-avatar' }) => {
       style={{ backgroundColor: color.background, color: color.foreground }}
       aria-hidden="true"
     >
-      {user?.avatar?.url ? (
+      {selectedEmoji ? (
+        <span className="avatar-emoji">{selectedEmoji}</span>
+      ) : avatarChoice !== 'initials' && user?.avatar?.url ? (
         <img src={user.avatar.url} alt="" />
       ) : (
         <span>{initials || getUserInitials(user)}</span>

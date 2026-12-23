@@ -1,7 +1,12 @@
 import { useState } from 'react'
 import { User, Mail, Shield, Edit2, CheckCircle, AlertCircle, Save, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
-import UserAvatar from '../components/common/UserAvatar.jsx'
+import UserAvatar, {
+  getStoredAvatarChoice,
+  getUserInitials,
+  profileAvatarOptions,
+  saveAvatarChoice,
+} from '../components/common/UserAvatar.jsx'
 import authService from '../services/authService.js'
 import Loader from '../components/common/Loader.jsx'
 import './Profile.css'
@@ -13,6 +18,10 @@ const Profile = () => {
   const [message, setMessage] = useState({ type: '', text: '' })
   const [editingProfile, setEditingProfile] = useState(false)
   const [profileErrors, setProfileErrors] = useState({})
+  const [avatarChoice, setAvatarChoice] = useState(() =>
+    getStoredAvatarChoice(user) || (user?.avatar?.url ? 'saved-photo' : 'initials'),
+  )
+  const [avatarError, setAvatarError] = useState('')
   const [profileForm, setProfileForm] = useState({
     fullname: user?.fullname || '',
     username: user?.username || '',
@@ -26,6 +35,16 @@ const Profile = () => {
   })
 
   const displayName = user?.fullname || user?.fullName || user?.username
+
+  const handleAvatarChoice = (choice) => {
+    try {
+      saveAvatarChoice(user, choice)
+      setAvatarChoice(choice)
+      setAvatarError('')
+    } catch (error) {
+      setAvatarError(error.message)
+    }
+  }
 
   const beginProfileEdit = () => {
     setProfileForm({
@@ -163,6 +182,31 @@ const Profile = () => {
                 <><AlertCircle size={14} /> Unverified</>
               )}
             </span>
+            <div className="profile-avatar-picker">
+              <p className="avatar-picker-title">Profile picture</p>
+              <p className="avatar-picker-hint">Choose a professional icon or use your initials.</p>
+              <div className="avatar-choice-list" role="group" aria-label="Choose a profile picture">
+                {profileAvatarOptions
+                  .filter((option) => option.value !== 'saved-photo' || user?.avatar?.url)
+                  .map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className={`avatar-choice ${avatarChoice === option.value ? 'selected' : ''}`}
+                    onClick={() => handleAvatarChoice(option.value)}
+                    aria-label={`Use ${option.label} profile picture`}
+                    aria-pressed={avatarChoice === option.value}
+                    title={option.label}
+                  >
+                    {option.value === 'saved-photo' ? (
+                      <img src={user.avatar.url} alt="" />
+                    ) : option.emoji || getUserInitials(user)}
+                  </button>
+                  ))}
+              </div>
+              <p className="avatar-picker-hint">Saved on this device.</p>
+              {avatarError && <p className="avatar-picker-error" role="alert">{avatarError}</p>}
+            </div>
           </div>
 
           <nav className="profile-nav">

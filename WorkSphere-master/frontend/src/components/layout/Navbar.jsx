@@ -149,13 +149,19 @@ const Navbar = ({ onMenuToggle, theme, onThemeChange }) => {
           )}
         </div>
 
-        <div className="navbar-user">
+        <button
+          type="button"
+          className="navbar-user"
+          onClick={() => navigate('/profile')}
+          aria-label="Open profile"
+          title="Open profile"
+        >
           <UserAvatar user={user} className="user-avatar" />
           <div className="user-info">
             <span className="user-name">{displayName}</span>
             <span className="user-email">{user?.email}</span>
           </div>
-        </div>
+        </button>
 
         <button className="navbar-btn logout-btn" onClick={handleLogout} title="Logout" aria-label="Log out">
           <LogOut size={20} />

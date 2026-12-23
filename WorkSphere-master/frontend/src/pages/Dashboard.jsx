@@ -48,6 +48,9 @@ const Dashboard = () => {
   }, [projects])
 
   const recentProjects = projects.slice(0, 3)
+  const completionRate = stats.totalTasks
+    ? Math.round((stats.completedTasks / stats.totalTasks) * 100)
+    : 0
 
   return (
     <div className="dashboard-page">
@@ -67,7 +70,7 @@ const Dashboard = () => {
       </div>
 
       <div className="stats-grid">
-        <div className="stat-card">
+        <Link to="/tasks" className="stat-card stat-card-link stat-card-projects">
           <div className="stat-icon projects">
             <FolderKanban size={24} />
           </div>
@@ -75,9 +78,10 @@ const Dashboard = () => {
             <span className="stat-value">{stats.totalProjects}</span>
             <span className="stat-label">Total Projects</span>
           </div>
-        </div>
+          <ArrowRight className="stat-card-arrow" size={17} />
+        </Link>
 
-        <div className="stat-card">
+        <Link to="/tasks" className="stat-card stat-card-link stat-card-tasks">
           <div className="stat-icon tasks">
             <CheckSquare size={24} />
           </div>
@@ -85,9 +89,10 @@ const Dashboard = () => {
             <span className="stat-value">{stats.totalTasks}</span>
             <span className="stat-label">Total Tasks</span>
           </div>
-        </div>
+          <ArrowRight className="stat-card-arrow" size={17} />
+        </Link>
 
-        <div className="stat-card">
+        <Link to="/tasks?status=DONE" className="stat-card stat-card-link stat-card-completed">
           <div className="stat-icon completed">
             <CheckCircle2 size={24} />
           </div>
@@ -95,9 +100,10 @@ const Dashboard = () => {
             <span className="stat-value">{stats.completedTasks}</span>
             <span className="stat-label">Completed</span>
           </div>
-        </div>
+          <ArrowRight className="stat-card-arrow" size={17} />
+        </Link>
 
-        <div className="stat-card">
+        <Link to="/tasks?status=IN_PROGRESS" className="stat-card stat-card-link stat-card-in-progress">
           <div className="stat-icon inprogress">
             <Clock size={24} />
           </div>
@@ -105,6 +111,29 @@ const Dashboard = () => {
             <span className="stat-value">{stats.inProgressTasks}</span>
             <span className="stat-label">In Progress</span>
           </div>
+          <ArrowRight className="stat-card-arrow" size={17} />
+        </Link>
+      </div>
+
+      <div className="dashboard-progress">
+        <div className="dashboard-progress-heading">
+          <div>
+            <h2 className="section-title">Task completion</h2>
+            <p>{stats.completedTasks} of {stats.totalTasks} tasks completed</p>
+          </div>
+          <Link to="/tasks?status=DONE" className="section-link">
+            View completed <ArrowRight size={16} />
+          </Link>
+        </div>
+        <div
+          className="dashboard-progress-track"
+          role="progressbar"
+          aria-label="Task completion"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={completionRate}
+        >
+          <span style={{ width: `${completionRate}%` }} />
         </div>
       </div>
 

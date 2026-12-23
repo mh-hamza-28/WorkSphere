@@ -75,10 +75,12 @@ const Landing = () => {
       </section>
 
       {/* Features Section */}
-      <section className="features-section">
+      <section id="features-section" className="features-section">
         <div className="section-header">
-          <h2 className="section-title">Everything You Need</h2>
-          <p className="section-subtitle">Powerful features to help your team succeed</p>
+          <h2 className="section-title" style={{ color: '#1a1a2e' }}><u>Everything You Need</u></h2>
+          <p className="section-subtitle" style={{ color: '#1a1a2e' }}>
+            <u>Powerful features to help your team succeed</u>
+          </p>
         </div>
         <div className="features-grid">
           <div className="feature-card">
@@ -129,8 +131,10 @@ const Landing = () => {
       {/* How It Works Section */}
       <section className="how-it-works-section">
         <div className="section-header">
-          <h2 className="section-title">How It Works</h2>
-          <p className="section-subtitle">Get started in 3 simple steps</p>
+          <h2 className="section-title" style={{ color: '#1a1a2e' }}><u>How It Works</u></h2>
+          <p className="section-subtitle" style={{ color: '#1a1a2e' }}>
+           <u>Get started in 3 simple steps</u>
+          </p>
         </div>
         <div className="steps-container">
           <div className="step-item">
@@ -163,73 +167,6 @@ const Landing = () => {
         </div>
       </section>
 
-      {/* Testimonials Section */}
-      <section className="testimonials-section">
-        <div className="section-header">
-          <h2 className="section-title">Loved by Teams</h2>
-          <p className="section-subtitle">See what our users say about WorkSphere</p>
-        </div>
-        <div className="testimonials-grid">
-          <div className="testimonial-card">
-            <div className="testimonial-rating">
-              <Star size={18} fill="currentColor" />
-              <Star size={18} fill="currentColor" />
-              <Star size={18} fill="currentColor" />
-              <Star size={18} fill="currentColor" />
-              <Star size={18} fill="currentColor" />
-            </div>
-            <p className="testimonial-text">
-              "WorkSphere has transformed how our team manages projects. The interface is intuitive and the features are exactly what we needed."
-            </p>
-            <div className="testimonial-author">
-              <div className="author-avatar">S</div>
-              <div className="author-info">
-                <div className="author-name">Sarah Johnson</div>
-                <div className="author-role">Product Manager</div>
-              </div>
-            </div>
-          </div>
-          <div className="testimonial-card">
-            <div className="testimonial-rating">
-              <Star size={18} fill="currentColor" />
-              <Star size={18} fill="currentColor" />
-              <Star size={18} fill="currentColor" />
-              <Star size={18} fill="currentColor" />
-              <Star size={18} fill="currentColor" />
-            </div>
-            <p className="testimonial-text">
-              "The task management features are incredible. We've increased our productivity by 40% since switching to WorkSphere."
-            </p>
-            <div className="testimonial-author">
-              <div className="author-avatar">M</div>
-              <div className="author-info">
-                <div className="author-name">Michael Chen</div>
-                <div className="author-role">Tech Lead</div>
-              </div>
-            </div>
-          </div>
-          <div className="testimonial-card">
-            <div className="testimonial-rating">
-              <Star size={18} fill="currentColor" />
-              <Star size={18} fill="currentColor" />
-              <Star size={18} fill="currentColor" />
-              <Star size={18} fill="currentColor" />
-              <Star size={18} fill="currentColor" />
-            </div>
-            <p className="testimonial-text">
-              "Best project management tool we've used. Simple, powerful, and the team collaboration features are top-notch."
-            </p>
-            <div className="testimonial-author">
-              <div className="author-avatar">E</div>
-              <div className="author-info">
-                <div className="author-name">Emily Davis</div>
-                <div className="author-role">Startup Founder</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* CTA Section */}
       <section className="cta-section">
         <div className="cta-content">
@@ -256,19 +193,19 @@ const Landing = () => {
           </div>
           <div className="footer-links">
             <div className="footer-link-group">
-              <h4>Product</h4>
-              <Link to="/register">Features</Link>
+              <h4><u>Product</u></h4>
+              <a href="#features-section">Features</a>
               <Link to="/register">Pricing</Link>
               <Link to="/register">Security</Link>
             </div>
             <div className="footer-link-group">
-              <h4>Company</h4>
+              <h4><u>Company</u></h4>
               <Link to="/register">About</Link>
               <Link to="/register">Blog</Link>
               <Link to="/register">Careers</Link>
             </div>
             <div className="footer-link-group">
-              <h4>Support</h4>
+              <h4><u>Support</u></h4>
               <Link to="/register">Help Center</Link>
               <Link to="/register">Contact</Link>
               <Link to="/register">Status</Link>

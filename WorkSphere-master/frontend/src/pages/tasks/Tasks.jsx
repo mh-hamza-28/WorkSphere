@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Plus, Search, Filter, CheckSquare, FolderKanban } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import { useProjects } from '../../hooks/useProjects.js'
 import { useTasks } from '../../hooks/useTasks.js'
 import { useAuth } from '../../context/AuthContext.jsx'
@@ -20,6 +21,7 @@ const toDateTimeInputValue = (value) => {
 const Tasks = () => {
   const { projects } = useProjects()
   const { user } = useAuth()
+  const [searchParams] = useSearchParams()
   const [selectedProject, setSelectedProject] = useState('')
   const [currentMembers, setCurrentMembers] = useState([])
   const {
@@ -35,7 +37,12 @@ const Tasks = () => {
   } = useTasks(selectedProject)
   
   const [searchTerm, setSearchTerm] = useState('')
-  const [statusFilter, setStatusFilter] = useState('all')
+  const [statusFilter, setStatusFilter] = useState(() => {
+    const requestedStatus = searchParams.get('status')
+    return ['TODO', 'IN_PROGRESS', 'PENDING_APPROVAL', 'DONE'].includes(requestedStatus)
+      ? requestedStatus
+      : 'all'
+  })
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [isEditModalOpen, setIsEditTaskModalOpen] = useState(false)
   const [isSubmitReviewModalOpen, setIsSubmitReviewModalOpen] = useState(false)
@@ -230,77 +237,86 @@ const Tasks = () => {
         </div>
       </div>
 
-      {selectedProject && (
-        <div className="tasks-stats">
-          <div className="stat-item">
-            <span className="stat-dot todo" />
-            <span className="stat-label">To Do:</span>
-            <span className="stat-value">{todoCount}</span>
-          </div>
-          <div className="stat-item">
-            <span className="stat-dot inprogress" />
-            <span className="stat-label">In Progress:</span>
-            <span className="stat-value">{inProgressCount}</span>
-          </div>
-          <div className="stat-item">
-            <span className="stat-dot done" />
-            <span className="stat-label">Done:</span>
-            <span className="stat-value">{doneCount}</span>
-          </div>
-          <div className="stat-item">
-            <span className="stat-dot pending" />
-            <span className="stat-label">Pending approval:</span>
-            <span className="stat-value">{pendingApprovalCount}</span>
-          </div>
-        </div>
-      )}
+      <div className={`tasks-workspace ${selectedProject ? '' : 'without-overview'}`}>
+        {selectedProject && (
+          <aside className="tasks-quick-dashboard" aria-label="Task status overview">
+            <div className="tasks-quick-dashboard-header">
+              <h2>Overview</h2>
+              <span>{tasks.length} total</span>
+            </div>
+            <div className="tasks-overview-list">
+              {[
+                { value: 'all', label: 'All tasks', count: tasks.length, tone: 'all' },
+                { value: 'TODO', label: 'To do', count: todoCount, tone: 'todo' },
+                { value: 'IN_PROGRESS', label: 'In progress', count: inProgressCount, tone: 'progress' },
+                { value: 'PENDING_APPROVAL', label: 'Needs review', count: pendingApprovalCount, tone: 'pending' },
+                { value: 'DONE', label: 'Completed', count: doneCount, tone: 'done' },
+              ].map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  className={`tasks-overview-item ${statusFilter === item.value ? 'active' : ''}`}
+                  onClick={() => setStatusFilter(item.value)}
+                  aria-pressed={statusFilter === item.value}
+                >
+                  <span className={`tasks-overview-line ${item.tone}`} />
+                  <span className="tasks-overview-label">{item.label}</span>
+                  <strong>{item.count}</strong>
+                </button>
+              ))}
+            </div>
+          </aside>
+        )}
 
-      {loading ? (
-        <div className="loading-state">
-          <Loader />
-        </div>
-      ) : !selectedProject ? (
-        <div className="empty-state card">
-          <FolderKanban size={64} className="empty-state-icon" />
-          <h3 className="empty-state-title">No project selected</h3>
-          <p className="empty-state-text">Please select a project to view tasks</p>
-        </div>
-      ) : filteredTasks.length === 0 ? (
-        <div className="empty-state card">
-          <CheckSquare size={64} className="empty-state-icon" />
-          <h3 className="empty-state-title">
-            {searchTerm || statusFilter !== 'all' ? 'No tasks found' : 'No tasks yet'}
-          </h3>
-          <p className="empty-state-text">
-            {searchTerm || statusFilter !== 'all'
-              ? 'Try adjusting your filters'
-              : 'Create your first task to get started'}
-          </p>
-          {isAdmin && !searchTerm && statusFilter === 'all' && (
-            <button className="btn btn-primary" onClick={() => setIsCreateModalOpen(true)}>
-              <Plus size={18} /> Create Task
-            </button>
+        <div className="tasks-content">
+          {loading ? (
+            <div className="loading-state">
+              <Loader />
+            </div>
+          ) : !selectedProject ? (
+            <div className="empty-state card">
+              <FolderKanban size={64} className="empty-state-icon" />
+              <h3 className="empty-state-title">No project selected</h3>
+              <p className="empty-state-text">Please select a project to view tasks</p>
+            </div>
+          ) : filteredTasks.length === 0 ? (
+            <div className="empty-state card">
+              <CheckSquare size={64} className="empty-state-icon" />
+              <h3 className="empty-state-title">
+                {searchTerm || statusFilter !== 'all' ? 'No tasks found' : 'No tasks yet'}
+              </h3>
+              <p className="empty-state-text">
+                {searchTerm || statusFilter !== 'all'
+                  ? 'Try adjusting your filters'
+                  : 'Create your first task to get started'}
+              </p>
+              {isAdmin && !searchTerm && statusFilter === 'all' && (
+                <button className="btn btn-primary" onClick={() => setIsCreateModalOpen(true)}>
+                  <Plus size={18} /> Create Task
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="tasks-grid">
+              {filteredTasks.map((task) => (
+                <TaskCard
+                  key={task._id}
+                  task={task}
+                  projectMembers={currentMembers}
+                  isAdmin={isAdmin}
+                  currentUserId={user?._id}
+                  onEdit={openEditTaskModal}
+                  onDelete={handleDeleteTask}
+                  onStatusChange={changeTaskStatus}
+                  onAssign={assignTask}
+                  onSubmitForReview={openSubmitReviewModal}
+                  onReview={handleReviewTask}
+                />
+              ))}
+            </div>
           )}
         </div>
-      ) : (
-        <div className="tasks-grid">
-          {filteredTasks.map((task) => (
-            <TaskCard
-              key={task._id}
-              task={task}
-              projectMembers={currentMembers}
-              isAdmin={isAdmin}
-              currentUserId={user?._id}
-              onEdit={openEditTaskModal}
-              onDelete={handleDeleteTask}
-              onStatusChange={changeTaskStatus}
-              onAssign={assignTask}
-              onSubmitForReview={openSubmitReviewModal}
-              onReview={handleReviewTask}
-            />
-          ))}
-        </div>
-      )}
+      </div>
 
       <Modal
         isOpen={isSubmitReviewModalOpen}

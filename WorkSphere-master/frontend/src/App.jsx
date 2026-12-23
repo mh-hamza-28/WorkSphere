@@ -88,8 +88,8 @@ function App() {
       <Route path="/" element={<Landing />} />
       
       <Route element={<PublicRoute />}>
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+        <Route path="/login" element={<Login theme={theme} onThemeChange={setTheme} />} />
+        <Route path="/register" element={<Register theme={theme} onThemeChange={setTheme} />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password/:token" element={<ResetPassword />} />
       </Route>

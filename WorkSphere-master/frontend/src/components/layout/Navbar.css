@@ -398,10 +398,14 @@
   align-items: center;
   gap: 0.875rem;
   padding: 0.5rem 0.875rem;
+  background: transparent;
   border-radius: var(--border-radius-lg);
   cursor: pointer;
   transition: all var(--transition-fast);
   border: 1px solid transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
 }
 
 .navbar-user:hover {
