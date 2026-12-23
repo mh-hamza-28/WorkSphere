@@ -55,7 +55,7 @@ const ProjectCard = ({ project, onEdit, onDelete, isAdmin, isOwner }) => {
           {projectData.createdAt && format(new Date(projectData.createdAt), 'MMM d, yyyy')}
         </div>
         <div className="project-owner">
-          Owner: {projectData.ownerName || 'Unknown'}
+          Owner: {isOwner ? 'You' : projectData.ownerName || 'Unknown'}
         </div>
       </div>
     </div>

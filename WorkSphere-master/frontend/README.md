@@ -6,6 +6,7 @@ A modern React frontend for the WorkSphere Project Management Application.
 
 ### Authentication
 - User Registration with email verification
+- Automatic sign-in after confirming the registration email
 - User Login with JWT tokens
 - Password reset functionality
 - Protected routes
@@ -30,13 +31,14 @@ A modern React frontend for the WorkSphere Project Management Application.
 
 ### User Profile
 - View personal information
+- Use saved profile images or automatically generated initials avatars
 - Edit full name and username
 - Change email after confirming the new address
 - Change password
 - Email verification status
 
 ### Appearance and Notifications
-- Choose the Nordic Slate, Warm Alabaster & Forest, or Midnight Obsidian theme
+- Choose Light or Dark appearance
 - View and manage notifications from the navigation bar
 
 ## Tech Stack

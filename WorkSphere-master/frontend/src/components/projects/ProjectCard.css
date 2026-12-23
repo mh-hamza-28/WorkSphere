@@ -13,13 +13,13 @@
 }
 
 .project-card-owner {
-  background: linear-gradient(145deg, #ffffff 0%, #eff6ff 100%);
-  border-color: #93c5fd;
+  background: linear-gradient(145deg, var(--card-background) 0%, var(--owner-card-background) 100%);
+  border-color: var(--owner-card-border);
 }
 
 .project-card-member {
-  background: linear-gradient(145deg, #ffffff 0%, #f0fdf4 100%);
-  border-color: #86efac;
+  background: linear-gradient(145deg, var(--card-background) 0%, var(--member-card-background) 100%);
+  border-color: var(--member-card-border);
 }
 
 .project-owner {
@@ -28,6 +28,14 @@
   color: var(--gray-600);
   font-size: 0.8125rem;
   font-weight: 600;
+}
+
+.project-card-owner .project-owner {
+  color: var(--primary-color);
+}
+
+.project-card-member .project-owner {
+  color: var(--gray-600);
 }
 
 .project-card::before {

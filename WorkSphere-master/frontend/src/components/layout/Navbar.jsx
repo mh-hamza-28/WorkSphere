@@ -1,15 +1,15 @@
 import { Bell, LogOut, Menu, Palette } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext.jsx'
+import UserAvatar from '../common/UserAvatar.jsx'
 import { useNavigate } from 'react-router-dom'
 import { formatDistanceToNow } from 'date-fns'
 import { useNotifications } from '../../hooks/useNotifications.js'
 import './Navbar.css'
 
 const themes = [
-  { value: 'nordic-slate', label: 'Nordic Slate' },
-  { value: 'warm-alabaster', label: 'Warm Alabaster & Forest' },
-  { value: 'midnight-obsidian', label: 'Midnight Obsidian' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
 ]
 
 const Navbar = ({ onMenuToggle, theme, onThemeChange }) => {
@@ -30,11 +30,6 @@ const Navbar = ({ onMenuToggle, theme, onThemeChange }) => {
   const handleLogout = async () => {
     if (!window.confirm('Are you sure you want to log out?')) return
     await logout()
-  }
-
-  const getInitial = () => {
-    const source = user?.fullname || user?.fullName || user?.username || user?.email || 'U'
-    return source.charAt(0).toUpperCase()
   }
 
   const displayName = user?.fullname || user?.fullName || user?.username
@@ -155,13 +150,7 @@ const Navbar = ({ onMenuToggle, theme, onThemeChange }) => {
         </div>
 
         <div className="navbar-user">
-          <div className="user-avatar">
-            {user?.avatar?.url ? (
-              <img src={user.avatar.url} alt={user.username} />
-            ) : (
-              <span>{getInitial()}</span>
-            )}
-          </div>
+          <UserAvatar user={user} className="user-avatar" />
           <div className="user-info">
             <span className="user-name">{displayName}</span>
             <span className="user-email">{user?.email}</span>

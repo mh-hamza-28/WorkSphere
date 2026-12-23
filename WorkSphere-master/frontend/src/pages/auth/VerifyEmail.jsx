@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { CheckCircle } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
 import authService from '../../services/authService.js'
@@ -12,16 +12,35 @@ const VerifyEmail = () => {
   const [verified, setVerified] = useState(false)
   const [error, setError] = useState('')
   const [profileRefreshError, setProfileRefreshError] = useState('')
+  const [signInError, setSignInError] = useState('')
   const verificationRequest = useRef(null)
-  const { user, refreshUser } = useAuth()
+  const { user, isAuthenticated, refreshUser, completeVerificationLogin } = useAuth()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const verificationSession = searchParams.get('verificationSession')
 
   const handleVerify = useCallback(async () => {
     setLoading(true)
     setError('')
+    setSignInError('')
     try {
       await authService.verifyEmail(token)
       setVerified(true)
-      if (user) {
+      if (verificationSession) {
+        try {
+          const result = await completeVerificationLogin(verificationSession)
+          if (result.verified) {
+            navigate('/dashboard', { replace: true })
+            return true
+          }
+          setSignInError('Your email is verified. Sign in to continue to WorkSphere.')
+        } catch (signInFailure) {
+          setSignInError(
+            signInFailure.response?.data?.message ||
+              'Your email is verified, but automatic sign-in could not finish. Please sign in.',
+          )
+        }
+      } else if (user) {
         try {
           await refreshUser()
         } catch (refreshError) {
@@ -38,7 +57,7 @@ const VerifyEmail = () => {
     } finally {
       setLoading(false)
     }
-  }, [token, user, refreshUser])
+  }, [token, verificationSession, completeVerificationLogin, navigate, user, refreshUser])
 
   useEffect(() => {
     let active = true
@@ -52,6 +71,12 @@ const VerifyEmail = () => {
     })
     return () => { active = false }
   }, [handleVerify, token])
+
+  useEffect(() => {
+    if (verified && isAuthenticated) {
+      navigate('/dashboard', { replace: true })
+    }
+  }, [verified, isAuthenticated, navigate])
 
   return (
     <div className="auth-page">
@@ -71,17 +96,19 @@ const VerifyEmail = () => {
 
           {error && <div className="auth-error">{error}</div>}
           {profileRefreshError && <div className="auth-error" role="status">{profileRefreshError}</div>}
+          {signInError && <div className="auth-error" role="status">{signInError}</div>}
           {verified ? (
             <div className="success-state">
               <div className="success-icon">
                 <CheckCircle size={48} />
               </div>
               <p className="auth-success" role="status">
-                Your email is verified. If you started signing in on another device, that device
-                will sign you in automatically.
+                {signInError
+                  ? 'Your account is ready. Sign in to continue.'
+                  : 'Your email is verified. You can continue to WorkSphere.'}
               </p>
-              <Link to="/login" className="btn btn-secondary btn-full">
-                Sign in on this device
+              <Link to={user ? '/dashboard' : '/login'} className="btn btn-secondary btn-full">
+                {user ? 'Continue to WorkSphere' : 'Sign in on this device'}
               </Link>
             </div>
           ) : (

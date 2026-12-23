@@ -29,6 +29,25 @@ export const AuthProvider = ({ children }) => {
     initAuth()
   }, [])
 
+  useEffect(() => {
+    const syncAuthFromStorage = (event) => {
+      if (event.key !== 'accessToken' && event.key !== 'user') return
+
+      const token = localStorage.getItem('accessToken')
+      const storedUser = localStorage.getItem('user')
+      if (token && storedUser) {
+        setUser(JSON.parse(storedUser))
+        setIsAuthenticated(true)
+      } else {
+        setUser(null)
+        setIsAuthenticated(false)
+      }
+    }
+
+    window.addEventListener('storage', syncAuthFromStorage)
+    return () => window.removeEventListener('storage', syncAuthFromStorage)
+  }, [])
+
   const login = async (credentials) => {
     try {
       const response = await authService.login(credentials)

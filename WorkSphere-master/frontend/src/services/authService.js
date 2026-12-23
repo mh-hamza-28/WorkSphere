@@ -36,8 +36,11 @@ const authService = {
     return response.data.data || response.data
   },
 
-  resendVerificationEmail: async (email) => {
-    const response = await api.post('/auth/resend-email-verification', email ? { email } : {})
+  resendVerificationEmail: async (email, verificationSession) => {
+    const response = await api.post('/auth/resend-email-verification', {
+      ...(email ? { email } : {}),
+      ...(verificationSession ? { verificationSession } : {}),
+    })
     return response.data.data || response.data
   },
 

@@ -20,7 +20,7 @@ import Tasks from './pages/tasks/Tasks.jsx'
 import Profile from './pages/Profile.jsx'
 import NotFound from './pages/NotFound.jsx'
 
-const themeIds = ['nordic-slate', 'warm-alabaster', 'midnight-obsidian']
+const themeIds = ['light', 'dark']
 
 const getSavedTheme = () => {
   try {

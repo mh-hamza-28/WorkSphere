@@ -20,8 +20,12 @@ const cookieOptions = {
 const getFrontendUrl = () =>
   (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
 
-const getEmailVerificationUrl = (token) =>
-  `${getFrontendUrl()}/verify-email/${encodeURIComponent(token)}`;
+const getEmailVerificationUrl = (token, verificationSession) =>
+  `${getFrontendUrl()}/verify-email/${encodeURIComponent(token)}${
+    verificationSession
+      ? `?verificationSession=${encodeURIComponent(verificationSession)}`
+      : ""
+  }`;
 
 const generateAccessAndRefreshTokens = async (userId) => {
   try {
@@ -80,7 +84,7 @@ const registerUser = asyncHandler(async (req, res) => {
       subject: "Please verify your email",
       mailgenContent: emailVerificationMailgenContent(
         user.username,
-        getEmailVerificationUrl(unHashedtoken),
+        getEmailVerificationUrl(unHashedtoken, verificationSession),
       ),
     });
   } catch (error) {
@@ -427,6 +431,20 @@ if (user.isEmailVerified)
 {
   throw new ApiError(409, "Email is already verified");
 }
+const { verificationSession } = req.body;
+let activeVerificationSession;
+if (verificationSession) {
+  const hashedSession = crypto
+    .createHash("sha256")
+    .update(verificationSession)
+    .digest("hex");
+  if (
+    user.loginVerificationToken === hashedSession &&
+    user.loginVerificationExpiry > new Date()
+  ) {
+    activeVerificationSession = verificationSession;
+  }
+}
 const { unHashedtoken, hashedToken, tokenExpiry } =
     user.generateTemporaryToken();
 
@@ -440,7 +458,7 @@ const { unHashedtoken, hashedToken, tokenExpiry } =
     subject: "Please verify your email",
     mailgenContent: emailVerificationMailgenContent(
       user.username,
-      getEmailVerificationUrl(unHashedtoken),
+      getEmailVerificationUrl(unHashedtoken, activeVerificationSession),
     ),
   });
 

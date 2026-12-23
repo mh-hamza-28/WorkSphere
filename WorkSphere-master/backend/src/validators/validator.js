@@ -43,6 +43,10 @@ export const verificationLoginSchema = schema({
 export const resendEmailVerificationSchema = schema({
   body: {
     email: z.string().trim().toLowerCase().email("Invalid email").optional(),
+    verificationSession: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/, "Invalid sign-in session")
+      .optional(),
   },
 });
 

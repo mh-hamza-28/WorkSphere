@@ -14,6 +14,10 @@ import { useAuth } from '../../context/AuthContext.jsx'
 import TaskCard from '../../components/tasks/TaskCard.jsx'
 import Modal from '../../components/common/Modal.jsx'
 import Loader from '../../components/common/Loader.jsx'
+import UserAvatar, {
+  getAvatarUserKey,
+  getUniqueUserInitials,
+} from '../../components/common/UserAvatar.jsx'
 import toast from 'react-hot-toast'
 import './ProjectDetails.css'
 
@@ -56,6 +60,7 @@ const ProjectDetails = () => {
 
   const loading = projectLoading || tasksLoading
   const isAdmin = project?.role === 'admin'
+  const memberAvatarInitials = getUniqueUserInitials(members.map((member) => member.user || {}))
 
   const handleAddMember = async (e) => {
     e.preventDefault()
@@ -383,15 +388,13 @@ const ProjectDetails = () => {
           </div>
 
           <div className="members-list">
-            {members.map((member) => (
-              <div key={member.user?._id} className="member-card">
-                <div className="member-avatar">
-                  {member.user?.avatar?.url ? (
-                    <img src={member.user.avatar.url} alt={member.user.username} />
-                  ) : (
-                    <span>{(member.user?.fullname || member.user?.fullName || member.user?.username || 'U').charAt(0).toUpperCase()}</span>
-                  )}
-                </div>
+            {members.map((member, index) => (
+              <div key={member.user?._id || `member-${index}`} className="member-card">
+                <UserAvatar
+                  user={member.user}
+                  className="member-avatar"
+                  initials={memberAvatarInitials.get(getAvatarUserKey(member.user, index))}
+                />
                 <div className="member-info">
                   <span className="member-name">{member.user?.fullname || member.user?.fullName || member.user?.username}</span>
                   <span className="member-email">{member.user?.email}</span>

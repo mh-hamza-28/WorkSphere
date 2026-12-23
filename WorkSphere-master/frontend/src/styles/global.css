@@ -5,7 +5,7 @@
 }
 
 :root {
-  /* Nordic Slate */
+  /* Light theme */
   color-scheme: light;
   --primary-color: #1e3a8a;
   --primary-hover: #1d4ed8;
@@ -17,6 +17,10 @@
   --card-background: #ffffff;
   --text-primary: #0f172a;
   --text-secondary: #475569;
+  --owner-card-background: #eff6ff;
+  --owner-card-border: #60a5fa;
+  --member-card-background: #f0fdf4;
+  --member-card-border: #86efac;
   
   /* Semantic Colors */
   --success-color: #10b981;
@@ -65,28 +69,7 @@
   --transition-slow: 350ms ease;
 }
 
-:root[data-theme='warm-alabaster'] {
-  color-scheme: light;
-  --primary-color: #14532d;
-  --primary-hover: #166534;
-  --primary-light: #dcfce7;
-  --secondary-color: #4d7c0f;
-  --accent-color: #a16207;
-  --page-background: #faf9f6;
-  --sidebar-background: #f3f0ea;
-  --card-background: #ffffff;
-  --text-primary: #1c1917;
-  --text-secondary: #57534e;
-  --gray-200: #e7e2d9;
-  --gray-300: #d6d0c6;
-  --gray-400: #a8a29e;
-  --gray-500: #78716c;
-  --gray-600: #57534e;
-  --gray-700: #44403c;
-  --gray-800: #292524;
-}
-
-:root[data-theme='midnight-obsidian'] {
+:root[data-theme='dark'] {
   color-scheme: dark;
   --primary-color: #6366f1;
   --primary-hover: #818cf8;
@@ -98,6 +81,10 @@
   --card-background: #1e2229;
   --text-primary: #f3f4f6;
   --text-secondary: #b7bdc8;
+  --owner-card-background: rgba(99, 102, 241, 0.15);
+  --owner-card-border: rgba(129, 140, 248, 0.65);
+  --member-card-background: rgba(16, 185, 129, 0.12);
+  --member-card-border: rgba(52, 211, 153, 0.5);
   --success-light: rgba(16, 185, 129, 0.16);
   --warning-light: rgba(245, 158, 11, 0.16);
   --danger-light: rgba(239, 68, 68, 0.16);

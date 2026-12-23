@@ -150,7 +150,7 @@ const Register = () => {
     setResendError('')
 
     try {
-      await authService.resendVerificationEmail(formData.email)
+      await authService.resendVerificationEmail(formData.email, verificationSession)
       setResendMessage('A new verification email has been sent.')
     } catch (error) {
       setResendError(error.response?.data?.message || 'Failed to resend verification email. Please try again.')

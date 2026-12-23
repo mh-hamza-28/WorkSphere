@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { User, Mail, Shield, Edit2, CheckCircle, AlertCircle, Save, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
+import UserAvatar from '../components/common/UserAvatar.jsx'
 import authService from '../services/authService.js'
 import Loader from '../components/common/Loader.jsx'
 import './Profile.css'
@@ -25,7 +26,6 @@ const Profile = () => {
   })
 
   const displayName = user?.fullname || user?.fullName || user?.username
-  const profileInitial = (displayName || user?.email || 'U').charAt(0).toUpperCase()
 
   const beginProfileEdit = () => {
     setProfileForm({
@@ -153,13 +153,7 @@ const Profile = () => {
       <div className="profile-layout">
         <div className="profile-sidebar card">
           <div className="profile-avatar-section">
-            <div className="profile-avatar">
-              {user?.avatar?.url ? (
-                <img src={user.avatar.url} alt={user.username} />
-              ) : (
-                <span>{profileInitial}</span>
-              )}
-            </div>
+            <UserAvatar user={user} className="profile-avatar" />
             <h3 className="profile-name">{displayName}</h3>
             <p className="profile-username">@{user?.username}</p>
             <span className={`verification-badge ${user?.isEmailVerified ? 'verified' : 'unverified'}`}>

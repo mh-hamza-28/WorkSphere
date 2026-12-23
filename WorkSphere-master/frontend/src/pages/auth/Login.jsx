@@ -14,6 +14,7 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState({})
+  const [accountNotFound, setAccountNotFound] = useState(false)
   const [verificationState, setVerificationState] = useState('idle')
   
   const { login, completeVerificationLogin } = useAuth()
@@ -61,8 +62,12 @@ const Login = () => {
   const handleChange = (e) => {
     const { name, value } = e.target
     setFormData(prev => ({ ...prev, [name]: value }))
+    setAccountNotFound(false)
     if (errors[name]) {
       setErrors(prev => ({ ...prev, [name]: '' }))
+    }
+    if (errors.general) {
+      setErrors(prev => ({ ...prev, general: '' }))
     }
   }
 
@@ -90,6 +95,7 @@ const Login = () => {
 
     setLoading(true)
     setVerificationState('idle')
+    setAccountNotFound(false)
     try {
       await login(formData)
       navigate('/dashboard')
@@ -115,7 +121,9 @@ const Login = () => {
         setErrors(fieldErrors)
       } else if (backendMessage) {
         // Backend sent a specific message (e.g., "User not found", "Invalid password")
-        setErrors({ general: backendMessage })
+        const userNotFound = /user not found/i.test(backendMessage)
+        setAccountNotFound(userNotFound)
+        setErrors({ general: userNotFound ? 'No account was found with this email address.' : backendMessage })
         setVerificationState(error.response?.status === 403 ? 'can-send' : 'idle')
       } else {
         setErrors({ general: error.message || 'Login failed. Please try again.' })
@@ -128,7 +136,7 @@ const Login = () => {
   const sendVerificationEmail = async (nextState) => {
     setLoading(true)
     try {
-      await authService.resendVerificationEmail(formData.email)
+      await authService.resendVerificationEmail(formData.email, verificationSession)
       setErrors({ general: nextState === 'resent' ? 'Mail resent. Check your mail.' : 'Email sent. Check your mail.' })
       setVerificationState(nextState)
     } catch (error) {
@@ -168,6 +176,12 @@ const Login = () => {
           {errors.general && (
             <div className="auth-error">
               <p>{errors.general}</p>
+              {accountNotFound && (
+                <p>
+                  Don't have an account?{' '}
+                  <Link to="/register" className="auth-link">Sign up</Link>
+                </p>
+              )}
 
               {verificationState === 'can-send' && (
                 <div className="resend">
