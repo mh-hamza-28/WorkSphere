@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, Mail, Lock, User, ArrowRight, CheckCircle } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
+import authService from '../../services/authService.js'
 import Loader from '../../components/common/Loader.jsx'
 import './Auth.css'
 
@@ -15,7 +16,10 @@ const Register = () => {
   })
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [resending, setResending] = useState(false)
   const [errors, setErrors] = useState({})
+  const [resendMessage, setResendMessage] = useState('')
+  const [resendError, setResendError] = useState('')
   const [registered, setRegistered] = useState(false)
   
   const { register } = useAuth()
@@ -100,6 +104,21 @@ const Register = () => {
     }
   }
 
+  const handleResendVerification = async () => {
+    setResending(true)
+    setResendMessage('')
+    setResendError('')
+
+    try {
+      await authService.resendVerificationEmail(formData.email)
+      setResendMessage('A new verification email has been sent.')
+    } catch (error) {
+      setResendError(error.response?.data?.message || 'Failed to resend verification email. Please try again.')
+    } finally {
+      setResending(false)
+    }
+  }
+
   if (registered) {
     return (
       <div className="auth-page">
@@ -110,7 +129,20 @@ const Register = () => {
                 <CheckCircle size={48} />
               </div>
               <h2>Registration Successful!</h2>
-              <p>A verification email has been sent to your email address. Please verify your email before signing in.</p>
+              <p>
+                A verification email was sent to <strong>{formData.email}</strong>. Please verify your email before signing in.
+                If it is not in your inbox, check your Spam or Promotions folder.
+              </p>
+              {resendMessage && <div className="auth-success" role="status">{resendMessage}</div>}
+              {resendError && <div className="auth-error" role="alert">{resendError}</div>}
+              <button
+                type="button"
+                className="btn btn-secondary btn-full"
+                onClick={handleResendVerification}
+                disabled={resending}
+              >
+                {resending ? <Loader size="sm" /> : 'Resend verification email'}
+              </button>
               <button 
                 className="btn btn-primary btn-full"
                 onClick={() => navigate('/login')}
