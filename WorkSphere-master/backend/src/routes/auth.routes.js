@@ -1,5 +1,5 @@
 import express from "express";
-import {registerUser,Login,completeVerificationLogin,LogoutUser, refreshAccessToken,forgotPasswordRequest, getCurrentUser,resetForgottenPassword, verifyEmail, redirectToEmailVerification, changeCurrentPassword, resendEmailVerification} from "../controllers/auth.controllers.js";
+import {registerUser,Login,completeVerificationLogin,LogoutUser, refreshAccessToken,forgotPasswordRequest, getCurrentUser, updateProfile, resetForgottenPassword, verifyEmail, redirectToEmailVerification, changeCurrentPassword, resendEmailVerification} from "../controllers/auth.controllers.js";
 import { validate } from "../middlewares/validator.middleware.js";
 import {
   changePasswordSchema,
@@ -8,6 +8,7 @@ import {
   registerSchema,
   resendEmailVerificationSchema,
   resetPasswordSchema,
+  updateProfileSchema,
   verifyEmailSchema,
   verificationLoginSchema,
 } from "../validators/validator.js";
@@ -62,6 +63,7 @@ router.route("/logout").post(verifyJWT, LogoutUser);
 
 // current-user route
 router.route("/current-user").post(verifyJWT, getCurrentUser);
+router.route("/profile").patch(verifyJWT, validate(updateProfileSchema), updateProfile);
 
 // change-password route
 router.route("/change-password").post(verifyJWT, validate(changePasswordSchema), changeCurrentPassword);

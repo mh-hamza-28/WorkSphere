@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import test, { after, before } from "node:test";
+import jwt from "jsonwebtoken";
 import { User } from "../../../backend/src/models/user.model.js";
 
 process.env.LOG_LEVEL = "error";
@@ -94,6 +95,122 @@ test("verification POST rejects an unknown or expired token", async () => {
     assert.equal(body.message, "Invalid or expired verification token");
   } finally {
     User.findOne = originalFindOne;
+  }
+});
+
+test("verification POST confirms a pending email change without changing the account before confirmation", async () => {
+  const token = "pending-email-token";
+  const user = {
+    _id: "507f1f77bcf86cd799439016",
+    email: "old@example.test",
+    pendingEmail: "new@example.test",
+    pendingEmailVerificationToken: createHash("sha256").update(token).digest("hex"),
+    pendingEmailVerificationExpiry: new Date(Date.now() + 60_000),
+    isEmailVerified: true,
+    save: async () => {},
+  };
+  const originalFindOne = User.findOne;
+  User.findOne = async (query) => {
+    if (query.emailverificationToken) return null;
+    if (query.pendingEmailVerificationToken) return user;
+    if (query.email === user.pendingEmail) return null;
+    throw new Error("Unexpected user lookup");
+  };
+
+  try {
+    const response = await fetch(`${baseUrl}/${token}`, { method: "POST" });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.message, "Email address updated successfully");
+    assert.equal(user.email, "new@example.test");
+    assert.equal(user.pendingEmail, undefined);
+    assert.equal(user.pendingEmailVerificationToken, undefined);
+    assert.equal(user.isEmailVerified, true);
+  } finally {
+    User.findOne = originalFindOne;
+  }
+});
+
+test("profile update validates and saves the full name and username", async () => {
+  const user = {
+    _id: "507f1f77bcf86cd799439017",
+    email: "profile@example.test",
+    username: "old_name",
+    fullname: "Old Name",
+    isEmailVerified: true,
+    save: async () => {},
+    select: async () => user,
+  };
+  const originalMethods = {
+    findById: User.findById,
+    findOne: User.findOne,
+  };
+  const previousSecret = process.env.ACCESS_TOKEN_SECRET;
+  process.env.ACCESS_TOKEN_SECRET = "test-access-token-secret";
+  User.findById = () => ({
+    select: async () => user,
+    then: (resolve, reject) => Promise.resolve(user).then(resolve, reject),
+  });
+  User.findOne = async () => null;
+  const token = jwt.sign({ _id: user._id }, process.env.ACCESS_TOKEN_SECRET);
+
+  try {
+    const response = await fetch(`${authUrl}/profile`, {
+      method: "PATCH",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ fullname: "Updated Name", username: "new_name" }),
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.message, "Profile updated successfully");
+    assert.equal(user.fullname, "Updated Name");
+    assert.equal(user.username, "new_name");
+  } finally {
+    User.findById = originalMethods.findById;
+    User.findOne = originalMethods.findOne;
+    if (previousSecret === undefined) delete process.env.ACCESS_TOKEN_SECRET;
+    else process.env.ACCESS_TOKEN_SECRET = previousSecret;
+  }
+});
+
+test("profile update rejects an invalid username before saving", async () => {
+  const user = {
+    _id: "507f1f77bcf86cd799439018",
+    email: "profile@example.test",
+    username: "valid_name",
+    fullname: "Profile Owner",
+    select: async () => user,
+  };
+  const originalFindById = User.findById;
+  const previousSecret = process.env.ACCESS_TOKEN_SECRET;
+  process.env.ACCESS_TOKEN_SECRET = "test-access-token-secret";
+  User.findById = () => ({
+    select: async () => user,
+    then: (resolve, reject) => Promise.resolve(user).then(resolve, reject),
+  });
+  const token = jwt.sign({ _id: user._id }, process.env.ACCESS_TOKEN_SECRET);
+
+  try {
+    const response = await fetch(`${authUrl}/profile`, {
+      method: "PATCH",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ username: "invalid username" }),
+    });
+
+    assert.equal(response.status, 422);
+    assert.equal(user.username, "valid_name");
+  } finally {
+    User.findById = originalFindById;
+    if (previousSecret === undefined) delete process.env.ACCESS_TOKEN_SECRET;
+    else process.env.ACCESS_TOKEN_SECRET = previousSecret;
   }
 });
 

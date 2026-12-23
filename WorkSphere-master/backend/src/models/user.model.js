@@ -83,6 +83,20 @@ const userSchema = new Schema(
                 type: Date,
          },
 
+        pendingEmail: {
+            type: String,
+            lowercase: true,
+            trim: true,
+        },
+
+        pendingEmailVerificationToken: {
+            type: String,
+        },
+
+        pendingEmailVerificationExpiry: {
+            type: Date,
+        },
+
         loginVerificationToken: {
             type: String,
         },

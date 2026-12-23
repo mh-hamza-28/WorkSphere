@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, Mail, Lock, User, ArrowRight, CheckCircle } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
@@ -20,10 +20,46 @@ const Register = () => {
   const [errors, setErrors] = useState({})
   const [resendMessage, setResendMessage] = useState('')
   const [resendError, setResendError] = useState('')
+  const [verificationSession, setVerificationSession] = useState('')
+  const [verificationError, setVerificationError] = useState('')
   const [registered, setRegistered] = useState(false)
   
-  const { register } = useAuth()
+  const { register, completeVerificationLogin } = useAuth()
   const navigate = useNavigate()
+  const verificationPoll = useRef(null)
+
+  useEffect(() => {
+    if (!verificationSession) return undefined
+
+    let cancelled = false
+    let timeoutId
+    const checkVerification = async () => {
+      try {
+        if (!verificationPoll.current) {
+          verificationPoll.current = completeVerificationLogin(verificationSession)
+            .finally(() => { verificationPoll.current = null })
+        }
+        const result = await verificationPoll.current
+        if (result.verified) {
+          if (!cancelled) navigate('/dashboard')
+          return
+        }
+        if (!cancelled) timeoutId = window.setTimeout(checkVerification, 5000)
+      } catch (error) {
+        if (!cancelled) {
+          verificationPoll.current = null
+          setVerificationError(error.response?.data?.message || 'Automatic sign-in expired. You can sign in after verifying your email.')
+          setVerificationSession('')
+        }
+      }
+    }
+
+    checkVerification()
+    return () => {
+      cancelled = true
+      window.clearTimeout(timeoutId)
+    }
+  }, [verificationSession, completeVerificationLogin, navigate])
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -76,7 +112,11 @@ const Register = () => {
         email: formData.email,
         password: formData.password,
       }
-      await register(registerData)
+      const result = await register(registerData)
+      if (!result?.verificationSession) {
+        throw new Error('Registration succeeded, but automatic sign-in could not be started. You can sign in after verifying your email.')
+      }
+      setVerificationSession(result.verificationSession)
       setRegistered(true)
     } catch (error) {
       console.error('Registration error:', error)
@@ -130,9 +170,13 @@ const Register = () => {
               </div>
               <h2>Registration Successful!</h2>
               <p>
-                A verification email was sent to <strong>{formData.email}</strong>. Please verify your email before signing in.
+                A verification email was sent to <strong>{formData.email}</strong>. Verify your email to finish signing in.
                 If it is not in your inbox, check your Spam or Promotions folder.
               </p>
+              <div className="auth-success" role="status">
+                This page will sign you in automatically as soon as you verify your email.
+              </div>
+              {verificationError && <div className="auth-error" role="alert">{verificationError}</div>}
               {resendMessage && <div className="auth-success" role="status">{resendMessage}</div>}
               {resendError && <div className="auth-error" role="alert">{resendError}</div>}
               <button
@@ -143,12 +187,9 @@ const Register = () => {
               >
                 {resending ? <Loader size="sm" /> : 'Resend verification email'}
               </button>
-              <button 
-                className="btn btn-primary btn-full"
-                onClick={() => navigate('/login')}
-              >
+              <Link to="/login" className="btn btn-primary btn-full">
                 Go to Login
-              </button>
+              </Link>
             </div>
           </div>
         </div>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { CheckCircle } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext.jsx'
 import authService from '../../services/authService.js'
 import Loader from '../../components/common/Loader.jsx'
 import './Auth.css'
@@ -10,7 +11,9 @@ const VerifyEmail = () => {
   const [loading, setLoading] = useState(true)
   const [verified, setVerified] = useState(false)
   const [error, setError] = useState('')
+  const [profileRefreshError, setProfileRefreshError] = useState('')
   const verificationRequest = useRef(null)
+  const { user, refreshUser } = useAuth()
 
   const handleVerify = useCallback(async () => {
     setLoading(true)
@@ -18,6 +21,14 @@ const VerifyEmail = () => {
     try {
       await authService.verifyEmail(token)
       setVerified(true)
+      if (user) {
+        try {
+          await refreshUser()
+        } catch (refreshError) {
+          console.error('Verified email but failed to refresh the current profile:', refreshError)
+          setProfileRefreshError('Your email is verified. Refresh the page to see the updated profile address.')
+        }
+      }
       return true
     } catch (requestError) {
       setError(
@@ -27,7 +38,7 @@ const VerifyEmail = () => {
     } finally {
       setLoading(false)
     }
-  }, [token])
+  }, [token, user, refreshUser])
 
   useEffect(() => {
     let active = true
@@ -59,6 +70,7 @@ const VerifyEmail = () => {
           </div>
 
           {error && <div className="auth-error">{error}</div>}
+          {profileRefreshError && <div className="auth-error" role="status">{profileRefreshError}</div>}
           {verified ? (
             <div className="success-state">
               <div className="success-icon">

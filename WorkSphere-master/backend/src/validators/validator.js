@@ -46,6 +46,21 @@ export const resendEmailVerificationSchema = schema({
   },
 });
 
+export const updateProfileSchema = schema({
+  body: {
+    fullname: z.string().trim().min(1, "Full name is required").max(80).optional(),
+    username: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .min(3, "Username must be at least 3 characters")
+      .max(30, "Username must be at most 30 characters")
+      .regex(/^[a-z0-9_]+$/, "Username can only contain lowercase letters, numbers, and underscores")
+      .optional(),
+    email: z.string().trim().toLowerCase().email("Invalid email").optional(),
+  },
+});
+
 export const forgotPasswordSchema = schema({
   body: {
     email: z.string().trim().toLowerCase().email("Email is invalid"),

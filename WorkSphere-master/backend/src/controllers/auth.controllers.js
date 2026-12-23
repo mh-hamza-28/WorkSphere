@@ -3,6 +3,7 @@ import { ApiResponse } from "../utils/api-response.js";
 import { ApiError } from "../utils/api-error.js";
 import { asyncHandler } from "../utils/async-handler.js";
 import {
+  emailChangeVerificationMailgenContent,
   emailVerificationMailgenContent,
   forgotPasswordMailgenContent,
   sendEmail,
@@ -58,6 +59,13 @@ const registerUser = asyncHandler(async (req, res) => {
     isEmailVerified: false,
   });
 
+  const verificationSession = crypto.randomBytes(32).toString("hex");
+  user.loginVerificationToken = crypto
+    .createHash("sha256")
+    .update(verificationSession)
+    .digest("hex");
+  user.loginVerificationExpiry = new Date(Date.now() + 25 * 60 * 1000);
+
   const { unHashedtoken, hashedToken, tokenExpiry } =
     user.generateTemporaryToken();
 
@@ -81,7 +89,7 @@ const registerUser = asyncHandler(async (req, res) => {
   }
 
   const createdUser = await User.findById(user._id).select(
-    "-password -refreshToken -emailverificationToken -emailverificationExpiry -loginVerificationToken -loginVerificationExpiry",
+    "-password -refreshToken -emailverificationToken -emailverificationExpiry -pendingEmailVerificationToken -pendingEmailVerificationExpiry -loginVerificationToken -loginVerificationExpiry",
   );
 
   if (!createdUser) {
@@ -93,7 +101,7 @@ const registerUser = asyncHandler(async (req, res) => {
     .json(
       new ApiResponse(
         200,
-        { user: createdUser },
+        { user: createdUser, verificationSession },
         "User registered successfully and verification email has been sent on your email",
       ),
     );
@@ -143,7 +151,7 @@ if (!user.isEmailVerified)
 const {accessToken, refreshToken} = await generateAccessAndRefreshTokens(user._id);
 
 const loggedInUser = await User.findById(user._id).select(
-    "-password -refreshToken -emailverificationToken -emailverificationExpiry -loginVerificationToken -loginVerificationExpiry",
+    "-password -refreshToken -emailverificationToken -emailverificationExpiry -pendingEmailVerificationToken -pendingEmailVerificationExpiry -loginVerificationToken -loginVerificationExpiry",
   );
 
 return res
@@ -207,7 +215,7 @@ const completeVerificationLogin = asyncHandler(async (req, res) => {
 
   const { accessToken, refreshToken } = await generateAccessAndRefreshTokens(user._id);
   const loggedInUser = await User.findById(user._id).select(
-    "-password -refreshToken -emailverificationToken -emailverificationExpiry -loginVerificationToken -loginVerificationExpiry",
+    "-password -refreshToken -emailverificationToken -emailverificationExpiry -pendingEmailVerificationToken -pendingEmailVerificationExpiry -loginVerificationToken -loginVerificationExpiry",
   );
 
   return res
@@ -273,23 +281,132 @@ const verifyEmail = asyncHandler(async (req, res) => {
     .update(verificationToken)
     .digest("hex");
 
-  const user = await User.findOne({
+  let user = await User.findOne({
     emailverificationToken: hashedToken,
     emailverificationExpiry: { $gt: Date.now() },
   });
+
+  const isPendingEmailChange = !user;
+  if (!user) {
+    user = await User.findOne({
+      pendingEmailVerificationToken: hashedToken,
+      pendingEmailVerificationExpiry: { $gt: Date.now() },
+    });
+  }
 
   if (!user) {
     throw new ApiError(400, "Invalid or expired verification token");
   }
 
-  user.emailverificationToken = undefined;
-  user.emailverificationExpiry = undefined;
+  if (isPendingEmailChange) {
+    const existingEmail = await User.findOne({
+      email: user.pendingEmail,
+      _id: { $ne: user._id },
+    });
+    if (existingEmail) {
+      throw new ApiError(409, "That email address is already in use");
+    }
+
+    user.email = user.pendingEmail;
+    user.pendingEmail = undefined;
+    user.pendingEmailVerificationToken = undefined;
+    user.pendingEmailVerificationExpiry = undefined;
+  } else {
+    user.emailverificationToken = undefined;
+    user.emailverificationExpiry = undefined;
+  }
 
   user.isEmailVerified = true;
-  await user.save({ validateBeforeSave: false });
+  try {
+    await user.save({ validateBeforeSave: false });
+  } catch (error) {
+    if (error.code === 11000) {
+      throw new ApiError(409, "That email address is already in use");
+    }
+    throw error;
+  }
   return res
     .status(200)
-    .json(new ApiResponse(200, {}, "Email verified successfully"));
+    .json(new ApiResponse(200, {}, isPendingEmailChange ? "Email address updated successfully" : "Email verified successfully"));
+});
+
+const updateProfile = asyncHandler(async (req, res) => {
+  const { fullname, username, email } = req.body;
+  if (!fullname && !username && !email) {
+    throw new ApiError(400, "At least one profile field must be provided");
+  }
+
+  const user = await User.findById(req.user._id);
+  if (!user) {
+    throw new ApiError(404, "User not found");
+  }
+
+  if (fullname !== undefined) user.fullname = fullname;
+
+  if (username !== undefined && username !== user.username) {
+    const existingUsername = await User.findOne({
+      username,
+      _id: { $ne: user._id },
+    });
+    if (existingUsername) {
+      throw new ApiError(409, "That username is already in use");
+    }
+    user.username = username;
+  }
+
+  let emailChangeRequested = false;
+  let emailChangeVerificationUrl;
+  if (email !== undefined && email !== user.email) {
+    const existingEmail = await User.findOne({
+      $or: [{ email }, { pendingEmail: email }],
+      _id: { $ne: user._id },
+    });
+    if (existingEmail) {
+      throw new ApiError(409, "That email address is already in use");
+    }
+
+    const { unHashedtoken, hashedToken, tokenExpiry } =
+      user.generateTemporaryToken();
+    user.pendingEmail = email;
+    user.pendingEmailVerificationToken = hashedToken;
+    user.pendingEmailVerificationExpiry = tokenExpiry;
+    emailChangeVerificationUrl = getEmailVerificationUrl(unHashedtoken);
+    emailChangeRequested = true;
+  }
+
+  try {
+    await user.save();
+  } catch (error) {
+    if (error.code === 11000) {
+      throw new ApiError(409, "That email address or username is already in use");
+    }
+    throw error;
+  }
+
+  if (emailChangeRequested) {
+    await sendEmail({
+      email: user.pendingEmail,
+      subject: "Confirm your new WorkSphere email",
+      mailgenContent: emailChangeVerificationMailgenContent(
+        user.username,
+        emailChangeVerificationUrl,
+      ),
+    });
+  }
+
+  const updatedUser = await User.findById(user._id).select(
+    "-password -refreshToken -emailverificationToken -emailverificationExpiry -pendingEmailVerificationToken -pendingEmailVerificationExpiry -loginVerificationToken -loginVerificationExpiry",
+  );
+
+  return res.status(200).json(
+    new ApiResponse(
+      200,
+      { user: updatedUser, pendingEmail: emailChangeRequested ? user.pendingEmail : undefined },
+      emailChangeRequested
+        ? "A confirmation link has been sent to your new email address. Your current email remains active until you confirm it."
+        : "Profile updated successfully",
+    ),
+  );
 });
 
 const resendEmailVerification = asyncHandler(async(req,res)=>{
@@ -472,4 +589,4 @@ const changeCurrentPassword = asyncHandler(async(req,res)=>{
   });
 
 
-export { registerUser, generateAccessAndRefreshTokens, Login, completeVerificationLogin, LogoutUser, getCurrentUser, verifyEmail, redirectToEmailVerification, resendEmailVerification, refreshAccessToken,forgotPasswordRequest, resetForgottenPassword, changeCurrentPassword };
+export { registerUser, generateAccessAndRefreshTokens, Login, completeVerificationLogin, LogoutUser, getCurrentUser, updateProfile, verifyEmail, redirectToEmailVerification, resendEmailVerification, refreshAccessToken,forgotPasswordRequest, resetForgottenPassword, changeCurrentPassword };

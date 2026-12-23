@@ -30,8 +30,14 @@ A modern React frontend for the WorkSphere Project Management Application.
 
 ### User Profile
 - View personal information
+- Edit full name and username
+- Change email after confirming the new address
 - Change password
 - Email verification status
+
+### Appearance and Notifications
+- Choose the Nordic Slate, Warm Alabaster & Forest, or Midnight Obsidian theme
+- View and manage notifications from the navigation bar
 
 ## Tech Stack
 
@@ -145,6 +151,8 @@ This frontend is designed to work with the WorkSphere backend API. The backend s
   - `POST /api/v1/login/login` - User login
   - `POST /api/v1/auth/logout` - User logout
   - `POST /api/v1/auth/current-user` - Get current user
+  - `POST /api/v1/auth/complete-verification-login` - Complete sign-in after email verification
+  - `PATCH /api/v1/auth/profile` - Update profile details or request an email change
   - `GET /api/v1/auth/verify-email/:token` - Open the email confirmation page
   - `POST /api/v1/auth/verify-email/:token` - Verify email after confirmation
   - `POST /api/v1/auth/resend-email-verification` - Resend verification email

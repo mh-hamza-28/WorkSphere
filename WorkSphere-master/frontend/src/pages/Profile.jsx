@@ -1,15 +1,22 @@
 import { useState } from 'react'
-import { User, Mail, Shield, Edit2, CheckCircle, AlertCircle } from 'lucide-react'
+import { User, Mail, Shield, Edit2, CheckCircle, AlertCircle, Save, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import authService from '../services/authService.js'
 import Loader from '../components/common/Loader.jsx'
 import './Profile.css'
 
 const Profile = () => {
-  const { user } = useAuth()
+  const { user, updateUser } = useAuth()
   const [activeTab, setActiveTab] = useState('info')
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState({ type: '', text: '' })
+  const [editingProfile, setEditingProfile] = useState(false)
+  const [profileErrors, setProfileErrors] = useState({})
+  const [profileForm, setProfileForm] = useState({
+    fullname: user?.fullname || '',
+    username: user?.username || '',
+    email: user?.pendingEmail || user?.email || '',
+  })
   
   const [passwordForm, setPasswordForm] = useState({
     oldPassword: '',
@@ -19,6 +26,76 @@ const Profile = () => {
 
   const displayName = user?.fullname || user?.fullName || user?.username
   const profileInitial = (displayName || user?.email || 'U').charAt(0).toUpperCase()
+
+  const beginProfileEdit = () => {
+    setProfileForm({
+      fullname: user?.fullname || '',
+      username: user?.username || '',
+      email: user?.pendingEmail || user?.email || '',
+    })
+    setProfileErrors({})
+    setMessage({ type: '', text: '' })
+    setEditingProfile(true)
+  }
+
+  const handleProfileChange = (event) => {
+    const { name, value } = event.target
+    setProfileForm((current) => ({ ...current, [name]: value }))
+    if (profileErrors[name]) {
+      setProfileErrors((current) => ({ ...current, [name]: '' }))
+    }
+  }
+
+  const handleProfileUpdate = async (event) => {
+    event.preventDefault()
+    setMessage({ type: '', text: '' })
+
+    const normalized = {
+      fullname: profileForm.fullname.trim(),
+      username: profileForm.username.trim().toLowerCase(),
+      email: profileForm.email.trim().toLowerCase(),
+    }
+    const validationErrors = {}
+    if (!normalized.fullname) validationErrors.fullname = 'Full name is required'
+    if (!/^[a-z0-9_]{3,30}$/.test(normalized.username)) {
+      validationErrors.username = 'Use 3-30 letters, numbers, or underscores'
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized.email)) {
+      validationErrors.email = 'Enter a valid email address'
+    }
+
+    if (Object.keys(validationErrors).length > 0) {
+      setProfileErrors(validationErrors)
+      return
+    }
+
+    const profileData = {}
+    if (normalized.fullname !== user?.fullname) profileData.fullname = normalized.fullname
+    if (normalized.username !== user?.username) profileData.username = normalized.username
+    if (user?.pendingEmail || normalized.email !== user?.email) profileData.email = normalized.email
+
+    if (Object.keys(profileData).length === 0) {
+      setMessage({ type: 'success', text: 'There are no profile changes to save.' })
+      setEditingProfile(false)
+      return
+    }
+
+    setLoading(true)
+    try {
+      const result = await authService.updateProfile(profileData)
+      if (!result?.user) throw new Error('The server did not return the updated profile.')
+      updateUser(result.user)
+      setMessage({ type: 'success', text: result.message || 'Profile updated successfully.' })
+      setEditingProfile(false)
+    } catch (error) {
+      setMessage({
+        type: 'error',
+        text: error.response?.data?.message || error.message || 'Failed to update profile',
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const handlePasswordChange = async (e) => {
     e.preventDefault()
@@ -115,33 +192,119 @@ const Profile = () => {
             <div className="profile-section card">
               <div className="section-header">
                 <h2 className="section-title">Personal Information</h2>
-                <button className="btn btn-secondary btn-sm">
-                  <Edit2 size={14} /> Edit
-                </button>
+                {!editingProfile && (
+                  <button className="btn btn-secondary btn-sm" onClick={beginProfileEdit}>
+                    <Edit2 size={14} /> Edit
+                  </button>
+                )}
               </div>
 
-              <div className="profile-info-grid">
-                <div className="info-item">
-                  <label className="info-label">
-                    <User size={14} /> Full Name
-                  </label>
-                  <p className="info-value">{displayName}</p>
+              {message.text && (
+                <div className={`alert alert-${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>
+                  {message.type === 'success' ? <CheckCircle size={16} /> : <AlertCircle size={16} />}
+                  {message.text}
                 </div>
+              )}
 
-                <div className="info-item">
-                  <label className="info-label">
-                    <Mail size={14} /> Email Address
-                  </label>
-                  <p className="info-value">{user?.email}</p>
-                </div>
+              {editingProfile ? (
+                <form onSubmit={handleProfileUpdate} className="profile-edit-form">
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="profile-fullname">Full Name</label>
+                    <input
+                      id="profile-fullname"
+                      name="fullname"
+                      className="form-input"
+                      value={profileForm.fullname}
+                      onChange={handleProfileChange}
+                      maxLength={80}
+                      required
+                      disabled={loading}
+                    />
+                    {profileErrors.fullname && <span className="form-error">{profileErrors.fullname}</span>}
+                  </div>
 
-                <div className="info-item">
-                  <label className="info-label">
-                    <User size={14} /> Username
-                  </label>
-                  <p className="info-value">{user?.username}</p>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="profile-email">Email Address</label>
+                    <input
+                      id="profile-email"
+                      name="email"
+                      type="email"
+                      className="form-input"
+                      value={profileForm.email}
+                      onChange={handleProfileChange}
+                      required
+                      disabled={loading}
+                    />
+                    <span className="form-hint">A new email address takes effect after you confirm it from your inbox.</span>
+                    {profileErrors.email && <span className="form-error">{profileErrors.email}</span>}
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="profile-username">Username</label>
+                    <input
+                      id="profile-username"
+                      name="username"
+                      className="form-input"
+                      value={profileForm.username}
+                      onChange={handleProfileChange}
+                      minLength={3}
+                      maxLength={30}
+                      pattern="[A-Za-z0-9_]+"
+                      required
+                      disabled={loading}
+                    />
+                    <span className="form-hint">Use 3-30 letters, numbers, or underscores.</span>
+                    {profileErrors.username && <span className="form-error">{profileErrors.username}</span>}
+                  </div>
+
+                  <div className="profile-edit-actions">
+                    <button type="submit" className="btn btn-primary" disabled={loading}>
+                      {loading ? <Loader size="sm" /> : <><Save size={16} /> Save Changes</>}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => setEditingProfile(false)}
+                      disabled={loading}
+                    >
+                      <X size={16} /> Cancel
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="profile-info-grid">
+                  <div className="info-item">
+                    <label className="info-label">
+                      <User size={14} /> Full Name
+                    </label>
+                    <p className="info-value">{displayName}</p>
+                  </div>
+
+                  <div className="info-item">
+                    <label className="info-label">
+                      <Mail size={14} /> Email Address
+                    </label>
+                    <p className="info-value">{user?.email}</p>
+                  </div>
+
+                  <div className="info-item">
+                    <label className="info-label">
+                      <User size={14} /> Username
+                    </label>
+                    <p className="info-value">{user?.username}</p>
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {user?.pendingEmail && !editingProfile && (
+                <div className="verification-alert">
+                  <Mail size={20} />
+                  <div>
+                    <p>Confirm the new email address</p>
+                    <span>A confirmation link was sent to {user.pendingEmail}. Your current email remains active until you confirm it.</span>
+                  </div>
+                </div>
+              )}
 
               {!user?.isEmailVerified && (
                 <div className="verification-alert">

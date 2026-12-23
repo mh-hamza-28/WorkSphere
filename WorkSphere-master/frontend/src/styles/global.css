@@ -5,12 +5,18 @@
 }
 
 :root {
-  /* Modern Color Palette - Blue/Cyan Theme */
-  --primary-color: #3b82f6;
-  --primary-hover: #2563eb;
+  /* Nordic Slate */
+  color-scheme: light;
+  --primary-color: #1e3a8a;
+  --primary-hover: #1d4ed8;
   --primary-light: #dbeafe;
-  --secondary-color: #06b6d4;
+  --secondary-color: #3b82f6;
   --accent-color: #8b5cf6;
+  --page-background: #f8fafc;
+  --sidebar-background: #f1f5f9;
+  --card-background: #ffffff;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
   
   /* Semantic Colors */
   --success-color: #10b981;
@@ -23,8 +29,8 @@
   --info-light: #dbeafe;
   
   /* Neutral Colors */
-  --gray-50: #f8fafc;
-  --gray-100: #f1f5f9;
+  --gray-50: var(--page-background);
+  --gray-100: var(--sidebar-background);
   --gray-200: #e2e8f0;
   --gray-300: #cbd5e1;
   --gray-400: #94a3b8;
@@ -32,8 +38,9 @@
   --gray-600: #475569;
   --gray-700: #334155;
   --gray-800: #1e293b;
-  --gray-900: #0f172a;
-  --white: #ffffff;
+  --gray-900: var(--text-primary);
+  --white: var(--card-background);
+  --border-color: var(--gray-200);
   
   /* Layout */
   --sidebar-width: 280px;
@@ -58,11 +65,64 @@
   --transition-slow: 350ms ease;
 }
 
+:root[data-theme='warm-alabaster'] {
+  color-scheme: light;
+  --primary-color: #14532d;
+  --primary-hover: #166534;
+  --primary-light: #dcfce7;
+  --secondary-color: #4d7c0f;
+  --accent-color: #a16207;
+  --page-background: #faf9f6;
+  --sidebar-background: #f3f0ea;
+  --card-background: #ffffff;
+  --text-primary: #1c1917;
+  --text-secondary: #57534e;
+  --gray-200: #e7e2d9;
+  --gray-300: #d6d0c6;
+  --gray-400: #a8a29e;
+  --gray-500: #78716c;
+  --gray-600: #57534e;
+  --gray-700: #44403c;
+  --gray-800: #292524;
+}
+
+:root[data-theme='midnight-obsidian'] {
+  color-scheme: dark;
+  --primary-color: #6366f1;
+  --primary-hover: #818cf8;
+  --primary-light: rgba(99, 102, 241, 0.2);
+  --secondary-color: #818cf8;
+  --accent-color: #a5b4fc;
+  --page-background: #121417;
+  --sidebar-background: #191d23;
+  --card-background: #1e2229;
+  --text-primary: #f3f4f6;
+  --text-secondary: #b7bdc8;
+  --success-light: rgba(16, 185, 129, 0.16);
+  --warning-light: rgba(245, 158, 11, 0.16);
+  --danger-light: rgba(239, 68, 68, 0.16);
+  --info-light: rgba(99, 102, 241, 0.18);
+  --gray-200: #303640;
+  --gray-300: #3a404a;
+  --gray-400: #7b8492;
+  --gray-500: #9ca3af;
+  --gray-600: #b7bdc8;
+  --gray-700: #d1d5db;
+  --gray-800: #e5e7eb;
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.2);
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.25), 0 1px 2px 0 rgba(0, 0, 0, 0.2);
+  --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.25), 0 2px 4px -2px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 10px 15px -3px rgba(0, 0, 0, 0.28), 0 4px 6px -4px rgba(0, 0, 0, 0.2);
+  --shadow-lg: 0 20px 25px -5px rgba(0, 0, 0, 0.32), 0 8px 10px -6px rgba(0, 0, 0, 0.24);
+  --shadow-xl: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+}
+
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   background-color: var(--gray-50);
-  color: var(--gray-800);
+  color: var(--text-primary);
   line-height: 1.5;
+  transition: background-color var(--transition-base), color var(--transition-base);
 }
 
 h1, h2, h3, h4, h5, h6 {
@@ -116,7 +176,7 @@ input, textarea, select {
   padding: 2rem;
   padding-top: calc(var(--header-height) + 2rem);
   flex: 1;
-  background: linear-gradient(180deg, var(--gray-50) 0%, var(--white) 100%);
+  background: linear-gradient(180deg, var(--page-background) 0%, var(--card-background) 100%);
   min-height: calc(100vh - var(--header-height));
 }
 

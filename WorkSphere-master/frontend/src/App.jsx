@@ -1,5 +1,5 @@
 import { Routes, Route, Navigate, Outlet } from 'react-router-dom'
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { useAuth } from './context/AuthContext.jsx'
 import Navbar from './components/layout/Navbar.jsx'
 import Sidebar from './components/layout/Sidebar.jsx'
@@ -19,6 +19,17 @@ import ProjectLogs from './pages/projects/ProjectLogs.jsx'
 import Tasks from './pages/tasks/Tasks.jsx'
 import Profile from './pages/Profile.jsx'
 import NotFound from './pages/NotFound.jsx'
+
+const themeIds = ['nordic-slate', 'warm-alabaster', 'midnight-obsidian']
+
+const getSavedTheme = () => {
+  try {
+    const savedTheme = window.localStorage.getItem('worksphere-theme')
+    return themeIds.includes(savedTheme) ? savedTheme : themeIds[0]
+  } catch {
+    return themeIds[0]
+  }
+}
 
 const ProtectedRoute = () => {
   const { isAuthenticated, loading } = useAuth()
@@ -40,14 +51,18 @@ const PublicRoute = () => {
   return !isAuthenticated ? <Outlet /> : <Navigate to="/dashboard" replace />
 }
 
-const AppLayout = () => {
+const AppLayout = ({ theme, onThemeChange }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   return (
     <div className="app-layout">
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <main className={`main-content ${sidebarOpen ? 'sidebar-open' : ''}`}>
-        <Navbar onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
+        <Navbar
+          onMenuToggle={() => setSidebarOpen(!sidebarOpen)}
+          theme={theme}
+          onThemeChange={onThemeChange}
+        />
         <div className="content-area">
           <Outlet />
         </div>
@@ -57,6 +72,17 @@ const AppLayout = () => {
 }
 
 function App() {
+  const [theme, setTheme] = useState(getSavedTheme)
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme
+    try {
+      window.localStorage.setItem('worksphere-theme', theme)
+    } catch {
+      // The selected theme still applies for this session when storage is unavailable.
+    }
+  }, [theme])
+
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
@@ -70,7 +96,7 @@ function App() {
       <Route path="/verify-email/:token" element={<VerifyEmail />} />
 
       <Route element={<ProtectedRoute />}>
-        <Route element={<AppLayout />}>
+        <Route element={<AppLayout theme={theme} onThemeChange={setTheme} />}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/projects" element={<Projects />} />
           <Route path="/projects/:projectId" element={<ProjectDetails />} />

@@ -56,6 +56,11 @@ export const AuthProvider = ({ children }) => {
     return { verified: false }
   }, [])
 
+  const updateUser = useCallback((userData) => {
+    setUser(userData)
+    localStorage.setItem('user', JSON.stringify(userData))
+  }, [])
+
   const register = async (userData) => {
     try {
       return await authService.register(userData)
@@ -78,7 +83,7 @@ export const AuthProvider = ({ children }) => {
     }
   }
 
-  const refreshUser = async () => {
+  const refreshUser = useCallback(async () => {
     try {
       const response = await authService.getCurrentUser()
       // authService already extracts the data, so response is the data directly
@@ -90,7 +95,7 @@ export const AuthProvider = ({ children }) => {
       console.error('Failed to refresh user:', error)
       throw error
     }
-  }
+  }, [])
 
   const value = {
     user,
@@ -99,6 +104,7 @@ export const AuthProvider = ({ children }) => {
     login,
     completeVerificationLogin,
     register,
+    updateUser,
     logout,
     refreshUser,
   }

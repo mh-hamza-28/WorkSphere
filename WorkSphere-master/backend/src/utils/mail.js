@@ -103,6 +103,28 @@ const emailVerificationMailgenContent = (
   };
 };
 
+const emailChangeVerificationMailgenContent = (
+  username,
+  verificationUrl
+) => {
+  return {
+    body: {
+      title: "Confirm your new email address",
+      name: username,
+      intro: "We received a request to change the email address on your WorkSphere account.",
+      action: {
+        instructions: "Confirm this email address by clicking the button below.",
+        button: {
+          color: "#22BC66",
+          text: "Confirm email address",
+          link: verificationUrl,
+        },
+      },
+      outro: "If you did not request this change, you can ignore this email.",
+    },
+  };
+};
+
 const forgotPasswordMailgenContent = (
   username,
   passwordResetUrl
@@ -125,6 +147,7 @@ const forgotPasswordMailgenContent = (
 };
 
 export {
+  emailChangeVerificationMailgenContent,
   emailVerificationMailgenContent,
   forgotPasswordMailgenContent,
   sendEmail,
