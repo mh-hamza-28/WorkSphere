@@ -82,7 +82,7 @@ export const getTasksByProject = asyncHandler(async (req, res) => {
         localField: "assignedTo",
         foreignField: "_id",
         as: "assignedTo",
-        pipeline: [{ $project: { fullname: 1, fullName: 1, avatar: 1, email: 1, username: 1 } }]
+        pipeline: [{ $project: { fullname: 1, fullName: 1, avatar: 1, profileEmoji: 1, email: 1, username: 1 } }]
       }
     },
     { $unwind: { path: "$assignedTo", preserveNullAndEmptyArrays: true } },
@@ -176,6 +176,9 @@ export const updateTask = asyncHandler(async (req, res) => {
     deadlineReminderSentAt: deadlineChanged || assignmentChanged
       ? null
       : existingTask.deadlineReminderSentAt,
+    deadlineReminderStages: deadlineChanged || assignmentChanged
+      ? []
+      : existingTask.deadlineReminderStages,
   };
   if (title !== undefined) updateFields.title = title;
   if (description !== undefined) updateFields.description = description;
@@ -241,11 +244,12 @@ export const assignTask = asyncHandler(async (req, res) => {
   await ensureAssigneeIsProjectMember(existingTask.project, assignedToId);
   const update = {
     assignedTo: assignedToId,
-    ...(assignmentChanged ? { deadlineReminderSentAt: null } : {}),
+    ...(assignmentChanged ? { deadlineReminderSentAt: null, deadlineReminderStages: [] } : {}),
   };
   if (deadline !== undefined) {
     update.deadline = deadline ? new Date(deadline) : null;
     update.deadlineReminderSentAt = null;
+    update.deadlineReminderStages = [];
   }
 
   const task = await Task.findByIdAndUpdate(taskId, update, { new: true });
@@ -270,15 +274,29 @@ export const assignTask = asyncHandler(async (req, res) => {
 export const sendTaskDeadlineReminders = async () => {
   const now = new Date();
   const inOneDay = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const reminderStages = [
+    { key: "24h", milliseconds: 24 * 60 * 60 * 1000, label: "24 hours" },
+    { key: "10h", milliseconds: 10 * 60 * 60 * 1000, label: "10 hours" },
+    { key: "4h", milliseconds: 4 * 60 * 60 * 1000, label: "4 hours" },
+    { key: "59m", milliseconds: 59 * 60 * 1000, label: "59 minutes" },
+  ];
 
   const tasks = await Task.find({
     assignedTo: { $ne: null },
     deadline: { $gt: now, $lte: inOneDay },
-    deadlineReminderSentAt: null,
     status: { $ne: "DONE" },
   }).populate("project", "name");
 
   for (const task of tasks) {
+    const remaining = task.deadline.getTime() - now.getTime();
+    const sentStages = new Set(task.deadlineReminderStages || []);
+    const stage = reminderStages.find(({ key, milliseconds }) =>
+      !sentStages.has(key) &&
+      remaining <= milliseconds &&
+      remaining > milliseconds - 5 * 60 * 1000,
+    );
+    if (!stage) continue;
+
     const recipients = new Set([task.assignedTo.toString()]);
     const adminIds = await getProjectAdminIds(task.project._id);
     adminIds.forEach((adminId) => recipients.add(adminId.toString()));
@@ -292,12 +310,13 @@ export const sendTaskDeadlineReminders = async () => {
         project: task.project._id,
         task: task._id,
         type: NotificationTypeEnum.TASK_DEADLINE_REMINDER,
-        title: "Task deadline tomorrow",
-        message: `"${task.title}" is due on ${deadlineText}.`,
+        title: `${stage.label} remaining`,
+        message: `"${task.title}" is due in ${stage.label} (${deadlineText}).`,
       });
     }
 
-    task.deadlineReminderSentAt = new Date();
+    task.deadlineReminderStages = [...sentStages, stage.key];
+    task.deadlineReminderSentAt = now;
     await task.save({ validateBeforeSave: false });
   }
 };
@@ -365,8 +384,12 @@ export const submitTaskForReview = asyncHandler(async (req, res) => {
   const updatedTask = await Task.findByIdAndUpdate(
     taskId,
     {
-      status: "PENDING_APPROVAL",
-      pendingDescription: description,
+      $set: {
+        status: "PENDING_APPROVAL",
+        pendingDescription: description,
+        submittedAt: new Date(),
+      },
+      $unset: { reviewFeedback: 1 },
     },
     { new: true, runValidators: true },
   );
@@ -399,7 +422,10 @@ export const submitTaskForReview = asyncHandler(async (req, res) => {
 
 export const reviewTask = asyncHandler(async (req, res) => {
   const { taskId } = req.params;
-  const { action } = req.body;
+  const { action, feedback } = req.body;
+  if (action === "request_changes" && !feedback?.trim()) {
+    throw new ApiError(400, "Describe the changes requested before sending the review.");
+  }
   const task = await Task.findById(taskId);
   if (!task) throw new ApiError(404, "Task not found");
   await requireProjectAdmin(task.project, req.user._id);
@@ -413,9 +439,14 @@ export const reviewTask = asyncHandler(async (req, res) => {
     {
       $set: {
         ...(approved ? { description: task.pendingDescription } : {}),
+        ...(!approved ? { reviewFeedback: feedback.trim() } : {}),
         status: approved ? "DONE" : "IN_PROGRESS",
       },
-      $unset: { pendingDescription: 1 },
+      $unset: {
+        pendingDescription: 1,
+        ...(!approved && { submittedAt: 1 }),
+        ...(approved ? { reviewFeedback: 1 } : {}),
+      },
     },
     { new: true, runValidators: true },
   );
@@ -434,7 +465,7 @@ export const reviewTask = asyncHandler(async (req, res) => {
       title: approved ? "Task approved" : "Task needs changes",
       message: approved
         ? `Your task "${task.title}" was approved.`
-        : `Your task "${task.title}" needs changes. Update its description and submit it again.`,
+        : `Your task "${task.title}" needs changes: ${feedback.trim()}`,
     });
   }
 

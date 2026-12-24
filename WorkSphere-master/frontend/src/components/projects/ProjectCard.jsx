@@ -9,9 +9,11 @@ const ProjectCard = ({ project, onEdit, onDelete, isAdmin, isOwner }) => {
 
   const projectData = project.project || project
   const projectId = projectData._id || project.project?._id
+  const currentUserIsOwner = Boolean(isOwner || projectData.isOwner)
+  const isOwnerOrAdmin = Boolean(currentUserIsOwner || isAdmin || project.role === 'admin')
 
   return (
-    <div className={`project-card card ${isOwner ? 'project-card-owner' : 'project-card-member'}`}>
+    <div className={`project-card card ${isOwnerOrAdmin ? 'project-card-owner' : 'project-card-member'}`}>
       <div className="project-card-header">
         <div className="project-icon">
           <span>{projectData.name?.charAt(0).toUpperCase()}</span>
@@ -55,7 +57,7 @@ const ProjectCard = ({ project, onEdit, onDelete, isAdmin, isOwner }) => {
           {projectData.createdAt && format(new Date(projectData.createdAt), 'MMM d, yyyy')}
         </div>
         <div className="project-owner">
-          Owner: {isOwner ? 'You' : projectData.ownerName || 'Unknown'}
+          Owner: {currentUserIsOwner ? 'You' : projectData.ownerName || 'Unknown'}
         </div>
       </div>
     </div>

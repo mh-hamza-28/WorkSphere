@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Plus, Search, FolderKanban, Link2 } from 'lucide-react'
 import { format } from 'date-fns'
@@ -10,6 +10,14 @@ import Loader from '../../components/common/Loader.jsx'
 import toast from 'react-hot-toast'
 import './Projects.css'
 
+const toDateInputValue = (value) => {
+  if (!value) return ''
+  const dateOnly = String(value).match(/^(\d{4}-\d{2}-\d{2})(?:T|$)/)
+  if (dateOnly) return dateOnly[1]
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10)
+}
+
 const Projects = () => {
   const location = useLocation()
   const navigate = useNavigate()
@@ -19,8 +27,13 @@ const Projects = () => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [selectedProject, setSelectedProject] = useState(null)
-  const [formData, setFormData] = useState({ name: '', description: '' })
+  const [formData, setFormData] = useState({
+    name: '',
+    description: '',
+    timeline: { startDate: '', targetDate: '', readiness: 'NOT_STARTED' },
+  })
   const [submitting, setSubmitting] = useState(false)
+  const [timelineChanged, setTimelineChanged] = useState(false)
   const [isJoinModalOpen, setIsJoinModalOpen] = useState(false)
   const [inviteValue, setInviteValue] = useState('')
   const [inviteProject, setInviteProject] = useState(null)
@@ -32,8 +45,21 @@ const Projects = () => {
     }
   }, [location.pathname, location.state, navigate])
 
+  useEffect(() => {
+    const inviteCode = new URLSearchParams(location.search).get('join')
+    if (!inviteCode) return
+
+    setInviteValue(inviteCode)
+    setInviteProject(null)
+    setIsJoinModalOpen(true)
+    toast('Invitation link is ready. Find the project to request access.')
+  }, [location.search])
+
   const getInviteCode = (value) => {
-    const match = value.trim().match(/(?:\/join\/)?([a-f0-9]{12}|[a-f0-9]{24})\/?$/i)
+    const trimmedValue = value.trim()
+    const inviteFromQuery = trimmedValue.match(/[?&]join=([a-f0-9]{12}|[a-f0-9]{24})(?:&|#|$)/i)
+    if (inviteFromQuery) return inviteFromQuery[1]
+    const match = trimmedValue.match(/(?:\/join\/)?([a-f0-9]{12}|[a-f0-9]{24})\/?$/i)
     return match?.[1]
   }
 
@@ -82,9 +108,16 @@ const Projects = () => {
     e.preventDefault()
     setSubmitting(true)
     try {
-      await createProject(formData)
+      await createProject({
+        ...formData,
+        timeline: {
+          ...formData.timeline,
+          startDate: formData.timeline.startDate || null,
+          targetDate: formData.timeline.targetDate || null,
+        },
+      })
       setIsCreateModalOpen(false)
-      setFormData({ name: '', description: '' })
+      setFormData({ name: '', description: '', timeline: { startDate: '', targetDate: '', readiness: 'NOT_STARTED' } })
     } catch (error) {
       console.error('Failed to create project:', error)
     } finally {
@@ -94,12 +127,29 @@ const Projects = () => {
 
   const handleEditSubmit = async (e) => {
     e.preventDefault()
+    const { startDate, targetDate, readiness } = formData.timeline
+    if (timelineChanged && startDate && targetDate && targetDate < startDate) {
+      toast.error('Target date must be on or after the start date')
+      return
+    }
+
     setSubmitting(true)
     try {
-      await updateProject(selectedProject._id, formData)
+      await updateProject(selectedProject._id, {
+        name: formData.name,
+        description: formData.description,
+        ...(timelineChanged && {
+          timeline: {
+            startDate: startDate || null,
+            targetDate: targetDate || null,
+            readiness,
+          },
+        }),
+      })
       setIsEditModalOpen(false)
       setSelectedProject(null)
-      setFormData({ name: '', description: '' })
+      setTimelineChanged(false)
+      setFormData({ name: '', description: '', timeline: { startDate: '', targetDate: '', readiness: 'NOT_STARTED' } })
     } catch (error) {
       console.error('Failed to update project:', error)
     } finally {
@@ -120,25 +170,43 @@ const Projects = () => {
     }
   }
 
-  const openEditModal = (project) => {
+  const openEditModal = useCallback((project) => {
     const projectData = project.project || project
     setSelectedProject(projectData)
     setFormData({
       name: projectData.name,
-      description: projectData.description || ''
+      description: projectData.description || '',
+      timeline: {
+        startDate: toDateInputValue(projectData.timeline?.startDate),
+        targetDate: toDateInputValue(projectData.timeline?.targetDate),
+        readiness: projectData.timeline?.readiness || 'NOT_STARTED',
+      },
     })
+    setTimelineChanged(false)
     setIsEditModalOpen(true)
-  }
+  }, [])
 
-  const openDeleteModal = (projectId) => {
-    const project = projects.find(p => {
-      const pid = p.project?._id || p._id
-      return pid === projectId
-    })
-    const projectData = project?.project || project
+  const openDeleteModal = useCallback((project) => {
+    const projectData = typeof project === 'string'
+      ? (() => {
+          const match = projects.find((item) => (item.project?._id || item._id) === project)
+          return match?.project || match
+        })()
+      : project.project || project
+    if (!projectData) return
     setSelectedProject(projectData)
     setIsDeleteModalOpen(true)
-  }
+  }, [projects])
+
+  useEffect(() => {
+    if (location.state?.openEditProject) {
+      openEditModal(location.state.openEditProject)
+      navigate(location.pathname, { replace: true, state: null })
+    } else if (location.state?.openDeleteProject) {
+      openDeleteModal(location.state.openDeleteProject)
+      navigate(location.pathname, { replace: true, state: null })
+    }
+  }, [location.pathname, location.state, loading, navigate, openEditModal, openDeleteModal])
 
   return (
     <div className="projects-page">
@@ -293,6 +361,56 @@ const Projects = () => {
               rows={4}
             />
           </div>
+          <div className="project-timeline-fields">
+            <h3>Project timeline</h3>
+            <p>Set an initial schedule and readiness status. Project admins can update these later.</p>
+            <div className="project-timeline-inputs">
+              <div className="form-group">
+                <label className="form-label" htmlFor="project-start-date">Start date</label>
+                <input
+                  id="project-start-date"
+                  type="date"
+                  className="form-input"
+                  value={formData.timeline.startDate}
+                  onChange={(e) => setFormData({
+                    ...formData,
+                    timeline: { ...formData.timeline, startDate: e.target.value },
+                  })}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="project-target-date">Target date</label>
+                <input
+                  id="project-target-date"
+                  type="date"
+                  className="form-input"
+                  min={formData.timeline.startDate || undefined}
+                  value={formData.timeline.targetDate}
+                  onChange={(e) => setFormData({
+                    ...formData,
+                    timeline: { ...formData.timeline, targetDate: e.target.value },
+                  })}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="project-readiness">Readiness</label>
+                <select
+                  id="project-readiness"
+                  className="form-input"
+                  value={formData.timeline.readiness}
+                  onChange={(e) => setFormData({
+                    ...formData,
+                    timeline: { ...formData.timeline, readiness: e.target.value },
+                  })}
+                >
+                  <option value="NOT_STARTED">Not started</option>
+                  <option value="IN_PROGRESS">In progress</option>
+                  <option value="READY_FOR_REVIEW">Ready for review</option>
+                  <option value="COMPLETED">Completed</option>
+                </select>
+              </div>
+            </div>
+          </div>
           <div className="form-actions">
             <button type="button" className="btn btn-secondary" onClick={() => setIsCreateModalOpen(false)}>
               Cancel
@@ -330,6 +448,64 @@ const Projects = () => {
               placeholder="Enter project description"
               rows={4}
             />
+          </div>
+          <div className="project-timeline-fields">
+            <h3>Project timeline</h3>
+            <div className="project-timeline-inputs">
+              <div className="form-group">
+                <label className="form-label" htmlFor="edit-project-start-date">Start date</label>
+                <input
+                  id="edit-project-start-date"
+                  type="date"
+                  className="form-input"
+                  value={formData.timeline.startDate}
+                  onChange={(e) => {
+                    setFormData({
+                      ...formData,
+                      timeline: { ...formData.timeline, startDate: e.target.value },
+                    })
+                    setTimelineChanged(true)
+                  }}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="edit-project-target-date">Target date</label>
+                <input
+                  id="edit-project-target-date"
+                  type="date"
+                  className="form-input"
+                  min={formData.timeline.startDate || undefined}
+                  value={formData.timeline.targetDate}
+                  onChange={(e) => {
+                    setFormData({
+                      ...formData,
+                      timeline: { ...formData.timeline, targetDate: e.target.value },
+                    })
+                    setTimelineChanged(true)
+                  }}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="edit-project-readiness">Readiness</label>
+                <select
+                  id="edit-project-readiness"
+                  className="form-input"
+                  value={formData.timeline.readiness}
+                  onChange={(e) => {
+                    setFormData({
+                      ...formData,
+                      timeline: { ...formData.timeline, readiness: e.target.value },
+                    })
+                    setTimelineChanged(true)
+                  }}
+                >
+                  <option value="NOT_STARTED">Not started</option>
+                  <option value="IN_PROGRESS">In progress</option>
+                  <option value="READY_FOR_REVIEW">Ready for review</option>
+                  <option value="COMPLETED">Completed</option>
+                </select>
+              </div>
+            </div>
           </div>
           <div className="form-actions">
             <button type="button" className="btn btn-secondary" onClick={() => setIsEditModalOpen(false)}>

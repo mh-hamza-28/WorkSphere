@@ -12,6 +12,7 @@ import {
   getProjectByInviteCode,
   requestToJoinProject,
   getProjectActivityLogs,
+  getUserActivityLogs,
 } from "../controllers/project.controllers.js";
 import { validate } from "../middlewares/validator.middleware.js";
 import {
@@ -20,6 +21,7 @@ import {
   projectIdSchema,
   projectInviteCodeSchema,
   projectMemberSchema,
+  updateProjectSchema,
   updateMemberRoleSchema,
 } from "../validators/validator.js";
 import {
@@ -42,13 +44,15 @@ router
   .get(getProjects)
   .post(validate(createProjectSchema), createProject);
 
+router.get("/activity", getUserActivityLogs);
+
 router
   .route("/:projectId")
   .get(validate(projectIdSchema), validateProjectPermission(AvailableUserRole), getProjectById)
   .put(
     validate(projectIdSchema),
     validateProjectPermission([UserRolesEnum.ADMIN]),
-    validate(createProjectSchema),
+    validate(updateProjectSchema),
     updateProject,
   )
   .delete(validate(projectIdSchema), validateProjectPermission([UserRolesEnum.ADMIN]), deleteProject);

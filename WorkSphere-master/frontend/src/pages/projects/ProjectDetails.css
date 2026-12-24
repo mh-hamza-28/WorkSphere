@@ -227,11 +227,11 @@
 .member-remove {
   background: none;
   border: none;
-  color: var(--gray-400);
+  color: #dc2626;
   cursor: pointer;
   padding: 0.5rem;
   border-radius: var(--border-radius);
-  opacity: 0;
+  opacity: 1;
   transition: all 0.2s;
 }
 
@@ -265,7 +265,16 @@
 
 .member-remove:hover {
   background-color: #fef2f2;
-  color: var(--danger-color);
+  color: #b91c1c;
+}
+
+:root[data-theme='dark'] .member-remove {
+  color: #c58278;
+}
+
+:root[data-theme='dark'] .member-remove:hover {
+  background-color: #3e2d2b;
+  color: #d69a90;
 }
 
 .member-form,
@@ -304,5 +313,116 @@
 
   .member-remove {
     opacity: 1;
+  }
+}
+
+.project-timeline {
+  margin: 0 0 1.5rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--border-radius);
+  background: var(--white);
+}
+
+.project-timeline-heading,
+.project-timeline-title {
+  display: flex;
+  align-items: center;
+}
+
+.project-timeline-heading {
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.project-timeline-title {
+  gap: 0.6rem;
+  color: var(--primary-color);
+}
+
+.project-timeline-title h2 {
+  color: var(--gray-900);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.project-timeline-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.project-timeline-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.8rem 1rem;
+  border-left: 2px solid var(--gray-200);
+}
+
+.project-timeline-summary span,
+.project-timeline-fields p {
+  color: var(--gray-500);
+  font-size: 0.8rem;
+}
+
+.project-timeline-summary strong {
+  color: var(--gray-900);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.project-timeline-form .project-timeline-inputs,
+.project-timeline-fields .project-timeline-inputs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.project-timeline-form .form-actions {
+  margin-top: 0.5rem;
+}
+
+.project-timeline-fields {
+  margin: 1.25rem 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--gray-200);
+}
+
+.project-timeline-fields h3 {
+  margin-bottom: 0.35rem;
+  color: var(--gray-900);
+  font-size: 0.95rem;
+}
+
+.project-timeline-fields p {
+  margin-bottom: 0.9rem;
+}
+
+.member-not-found {
+  margin: 0.25rem 0 1rem;
+  padding: 0.9rem;
+  border: 1px solid var(--warning-color);
+  border-radius: var(--border-radius);
+  background: var(--warning-light);
+}
+
+.member-not-found p {
+  margin-bottom: 0.75rem;
+  color: var(--gray-800);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  .project-timeline-summary,
+  .project-timeline-form .project-timeline-inputs,
+  .project-timeline-fields .project-timeline-inputs {
+    grid-template-columns: 1fr;
+  }
+
+  .project-timeline {
+    padding: 1rem;
   }
 }

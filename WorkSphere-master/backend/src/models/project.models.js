@@ -1,6 +1,25 @@
 import mongoose, { Schema } from "mongoose";
 import crypto from "crypto";
 
+const projectTimelineSchema = new Schema(
+  {
+    startDate: {
+      type: String,
+      default: null,
+    },
+    targetDate: {
+      type: String,
+      default: null,
+    },
+    readiness: {
+      type: String,
+      enum: ["NOT_STARTED", "IN_PROGRESS", "READY_FOR_REVIEW", "COMPLETED"],
+      default: "NOT_STARTED",
+    },
+  },
+  { _id: false },
+);
+
 const projectSchema = new Schema(
   {
     name: {
@@ -11,6 +30,10 @@ const projectSchema = new Schema(
     },
     description: {
       type: String,
+    },
+    timeline: {
+      type: projectTimelineSchema,
+      default: () => ({}),
     },
     inviteCode: {
       type: String,

@@ -13,15 +13,17 @@ import {
   ChevronUp,
   Plus,
   CheckSquare,
+  FolderKanban,
   X,
 } from 'lucide-react'
-import { format } from 'date-fns'
+import { format, formatDistanceStrict } from 'date-fns'
 import { useSubtasks } from '../../hooks/useTasks.js'
 import toast from 'react-hot-toast'
 import './TaskCard.css'
 
 const TaskCard = ({
   task,
+  projectName,
   projectMembers,
   isAdmin,
   currentUserId,
@@ -80,6 +82,27 @@ const TaskCard = ({
 
   const completedSubtasks = task.subtasks?.filter((subtask) => subtask.isCompleted).length || 0
   const totalSubtasks = task.subtasks?.length || 0
+  const submittedAt = task.submittedAt ? new Date(task.submittedAt) : null
+  const deadline = task.deadline ? new Date(task.deadline) : null
+  const submissionDifference = submittedAt && deadline
+    ? submittedAt.getTime() - deadline.getTime()
+    : null
+  const submissionTiming = submittedAt && !Number.isNaN(submittedAt.getTime())
+    ? {
+        tone: submissionDifference === null ? 'no-deadline'
+          : submissionDifference < 0 ? 'before-deadline'
+            : submissionDifference > 0 ? 'after-deadline'
+              : 'at-deadline',
+        text: submissionDifference === null
+          ? `Submitted ${format(submittedAt, 'MMM d, yyyy h:mm a')}`
+          : submissionDifference < 0
+            ? `Submitted ${formatDistanceStrict(submittedAt, deadline)} before deadline · ${format(submittedAt, 'MMM d, yyyy h:mm a')}`
+            : submissionDifference > 0
+              ? `Submitted ${formatDistanceStrict(deadline, submittedAt)} after deadline · ${format(submittedAt, 'MMM d, yyyy h:mm a')}`
+              : `Submitted at deadline · ${format(submittedAt, 'MMM d, yyyy h:mm a')}`,
+      }
+    : null
+  const displayedProjectName = projectName || task.project?.name
 
   const handleAddSubtask = async (event) => {
     event.preventDefault()
@@ -139,12 +162,24 @@ const TaskCard = ({
       </div>
 
       <div className="task-card-body">
+        {displayedProjectName && (
+          <div className="task-project-name">
+            <FolderKanban size={13} aria-hidden="true" />
+            <span>{displayedProjectName}</span>
+          </div>
+        )}
         <h4 className="task-title">{task.title}</h4>
         {task.description && <p className="task-description">{task.description}</p>}
         {isAdmin && task.status === 'PENDING_APPROVAL' && (
           <div className="task-pending-description">
             <strong>Submitted for review</strong>
             <p>{task.pendingDescription}</p>
+          </div>
+        )}
+        {canUpdateTask && task.reviewFeedback && (
+          <div className="task-review-feedback" role="note">
+            <strong>Requested changes</strong>
+            <p>{task.reviewFeedback}</p>
           </div>
         )}
       </div>
@@ -185,6 +220,13 @@ const TaskCard = ({
         <div className="task-deadline">
           <Clock size={14} />
           <span>Deadline {format(new Date(task.deadline), 'MMM d, h:mm a')}</span>
+        </div>
+      )}
+
+      {submissionTiming && (
+        <div className={`task-submission-timing ${submissionTiming.tone}`}>
+          <Clock size={14} aria-hidden="true" />
+          <span>{submissionTiming.text}</span>
         </div>
       )}
 

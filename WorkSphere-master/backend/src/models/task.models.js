@@ -20,6 +20,14 @@ const taskSchema = new Schema(
       type: String,
       trim: true,
     },
+    reviewFeedback: {
+      type: String,
+      trim: true,
+    },
+    submittedAt: {
+      type: Date,
+      default: null,
+    },
     attachments:{
      type:[{
       url: String,
@@ -49,6 +57,11 @@ const taskSchema = new Schema(
     deadlineReminderSentAt: {
       type: Date,
       default: null,
+    },
+    deadlineReminderStages: {
+      type: [String],
+      enum: ["24h", "10h", "4h", "59m"],
+      default: [],
     },
   },
   { timestamps: true },

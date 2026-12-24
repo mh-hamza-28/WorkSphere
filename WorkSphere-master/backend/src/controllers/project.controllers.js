@@ -12,6 +12,13 @@ import { logProjectActivity } from "../services/activitylog.service.js";
 import { ActivityLog } from "../models/activitylog.model.js";
 import crypto from "crypto";
 
+const timelineReadinessLabels = {
+  NOT_STARTED: "Not started",
+  IN_PROGRESS: "In progress",
+  READY_FOR_REVIEW: "Ready for review",
+  COMPLETED: "Completed",
+};
+
 const getProjects = asyncHandler(async (req, res) => {
   const projects = await ProjectMember.aggregate([
     {
@@ -66,6 +73,7 @@ const getProjects = asyncHandler(async (req, res) => {
           _id: 1,
           name: 1,
           description: 1,
+          timeline: 1,
           members: 1,
           createdAt: 1,
           createdBy: 1,
@@ -112,11 +120,12 @@ const getProjectById = asyncHandler(async (req, res) => {
 });
 
 const createProject = asyncHandler(async (req, res) => {
-  const { name, description } = req.body;
+  const { name, description, timeline } = req.body;
 
   const project = await Project.create({
     name,
     description,
+    timeline,
     createdBy: new mongoose.Types.ObjectId(req.user._id),
   });
 
@@ -147,16 +156,39 @@ const createProject = asyncHandler(async (req, res) => {
 });
 
 const updateProject = asyncHandler(async (req, res) => {
-  const { name, description } = req.body;
+  const { name, description, timeline } = req.body;
   const { projectId } = req.params;
 
+  const existingProject = await Project.findById(projectId);
+  if (!existingProject) throw new ApiError(404, "Project not found");
+
+  const previousTimeline = existingProject.timeline?.toObject?.() || existingProject.timeline || {};
+  const nextTimeline = timeline
+    ? {
+        startDate: timeline.startDate || null,
+        targetDate: timeline.targetDate || null,
+        readiness: timeline.readiness || "NOT_STARTED",
+      }
+    : null;
+  const timelineFields = [
+    ["startDate", "Start date"],
+    ["targetDate", "Target date"],
+    ["readiness", "Readiness"],
+  ];
+  const timelineChanges = nextTimeline
+    ? timelineFields.filter(([field]) => {
+        const previousValue = previousTimeline[field] || (field === "readiness" ? "NOT_STARTED" : null);
+        return previousValue !== nextTimeline[field];
+      })
+    : [];
   const project = await Project.findByIdAndUpdate(
     projectId,
     {
-      name,
-      description,
+      ...(name !== undefined && { name }),
+      ...(description !== undefined && { description }),
+      ...(nextTimeline && { timeline: nextTimeline }),
     },
-    { new: true },
+    { new: true, runValidators: true },
   );
 
   if (!project) {
@@ -168,6 +200,37 @@ const updateProject = asyncHandler(async (req, res) => {
     action: "project.updated",
     details: `Updated project "${project.name}".`,
   });
+
+  if (timelineChanges.length > 0) {
+    const changedFields = timelineChanges.map(([field, label]) => {
+      const beforeValue = previousTimeline[field] || (field === "readiness" ? "NOT_STARTED" : null);
+      const afterValue = nextTimeline[field] || (field === "readiness" ? "NOT_STARTED" : null);
+      const before = field === "readiness" ? timelineReadinessLabels[beforeValue] : beforeValue || "Not set";
+      const after = field === "readiness" ? timelineReadinessLabels[afterValue] : afterValue || "Not set";
+      return `${label}: ${before} → ${after}`;
+    });
+    const members = await ProjectMember.find({ project: project._id }).select("user");
+    const actorName = req.user.fullname || req.user.username || "A project admin";
+    const changeSummary = changedFields.join("; ");
+    await logProjectActivity({
+      project: project._id,
+      actor: req.user._id,
+      action: "project.timeline_updated",
+      details: `${actorName} updated the project timeline. ${changeSummary}.`,
+    });
+    await Promise.all(
+      members.map(({ user }) =>
+        createNotification({
+          recipient: user,
+          actor: req.user._id,
+          project: project._id,
+          type: NotificationTypeEnum.PROJECT_TIMELINE_UPDATED,
+          title: "Project timeline updated",
+          message: `${actorName} updated ${project.name}'s timeline. ${changeSummary}.`,
+        }),
+      ),
+    );
+  }
   return res
     .status(200)
     .json(new ApiResponse(200, project, "Project updated successfully"));
@@ -346,6 +409,17 @@ const getProjectActivityLogs = asyncHandler(async (req, res) => {
   return res.status(200).json(new ApiResponse(200, logs, "Project activity logs fetched"));
 });
 
+const getUserActivityLogs = asyncHandler(async (req, res) => {
+  const logs = await ActivityLog.find({ actor: req.user._id })
+    .sort({ createdAt: -1 })
+    .limit(500)
+    .populate("project", "name")
+    .populate("actor", "fullname username email")
+    .lean();
+
+  return res.status(200).json(new ApiResponse(200, logs, "User activity logs fetched"));
+});
+
 const getProjectMembers = asyncHandler(async (req, res) => {
   const { projectId } = req.params;
   const project = await Project.findById(projectId);
@@ -376,6 +450,7 @@ const getProjectMembers = asyncHandler(async (req, res) => {
               fullName: 1,
               email: 1,
               avatar: 1,
+              profileEmoji: 1,
             },
           },
         ],
@@ -515,4 +590,5 @@ export {
   getProjectByInviteCode,
   requestToJoinProject,
   getProjectActivityLogs,
+  getUserActivityLogs,
 };

@@ -18,11 +18,19 @@ const toDateTimeInputValue = (value) => {
   return offsetDate.toISOString().slice(0, 16)
 }
 
+const getTaskErrorMessage = (error, fallback) => {
+  const errors = error.response?.data?.errors
+  const details = Array.isArray(errors)
+    ? errors.map((item) => Object.values(item).join(': ')).filter(Boolean).join('; ')
+    : ''
+  return details || error.response?.data?.message || fallback
+}
+
 const Tasks = () => {
   const { projects } = useProjects()
   const { user } = useAuth()
   const [searchParams] = useSearchParams()
-  const [selectedProject, setSelectedProject] = useState('')
+  const [selectedProject, setSelectedProject] = useState(searchParams.get('project') || '')
   const [currentMembers, setCurrentMembers] = useState([])
   const {
     tasks,
@@ -46,9 +54,11 @@ const Tasks = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [isEditModalOpen, setIsEditTaskModalOpen] = useState(false)
   const [isSubmitReviewModalOpen, setIsSubmitReviewModalOpen] = useState(false)
+  const [isRequestChangesModalOpen, setIsRequestChangesModalOpen] = useState(false)
   const [selectedTask, setSelectedTask] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [submissionDescription, setSubmissionDescription] = useState('')
+  const [changeRequestFeedback, setChangeRequestFeedback] = useState('')
   
   const [taskForm, setTaskForm] = useState({ 
     title: '', 
@@ -59,10 +69,15 @@ const Tasks = () => {
   })
 
   useEffect(() => {
-    if (projects.length > 0 && !selectedProject) {
-      setSelectedProject(projects[0].project?._id || projects[0]._id)
+    if (projects.length === 0) return
+    const projectIds = projects.map((project) => project.project?._id || project._id)
+    const requestedProject = searchParams.get('project')
+    if (requestedProject && projectIds.includes(requestedProject)) {
+      if (selectedProject !== requestedProject) setSelectedProject(requestedProject)
+      return
     }
-  }, [projects, selectedProject])
+    if (!projectIds.includes(selectedProject)) setSelectedProject(projectIds[0])
+  }, [projects, selectedProject, searchParams])
 
   const selectedProjectRecord = projects.find((project) => {
     const projectData = project.project || project
@@ -147,10 +162,38 @@ const Tasks = () => {
   }
 
   const handleReviewTask = async (taskId, action) => {
+    if (action === 'request_changes') {
+      const task = tasks.find((item) => item._id === taskId)
+      if (!task) return
+      setSelectedTask(task)
+      setChangeRequestFeedback('')
+      setIsRequestChangesModalOpen(true)
+      return
+    }
+
     try {
       await reviewTask(taskId, action)
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Could not review this task')
+      toast.error(getTaskErrorMessage(error, 'Could not review this task'))
+    }
+  }
+
+  const handleRequestChanges = async (event) => {
+    event.preventDefault()
+    const feedback = changeRequestFeedback.trim()
+    if (!selectedTask || !feedback) return
+    if (!window.confirm(`Send this requested feedback for "${selectedTask.title}"?`)) return
+
+    setSubmitting(true)
+    try {
+      await reviewTask(selectedTask._id, 'request_changes', feedback)
+      setIsRequestChangesModalOpen(false)
+      setSelectedTask(null)
+      setChangeRequestFeedback('')
+    } catch (error) {
+      toast.error(getTaskErrorMessage(error, 'Could not send the change request'))
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -302,6 +345,7 @@ const Tasks = () => {
                 <TaskCard
                   key={task._id}
                   task={task}
+                  projectName={selectedProjectRecord?.project?.name || selectedProjectRecord?.name}
                   projectMembers={currentMembers}
                   isAdmin={isAdmin}
                   currentUserId={user?._id}
@@ -349,6 +393,45 @@ const Tasks = () => {
             </button>
             <button type="submit" className="btn btn-primary" disabled={submitting || !submissionDescription.trim()}>
               {submitting ? <Loader size="sm" /> : 'Submit for review'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        isOpen={isRequestChangesModalOpen}
+        onClose={() => {
+          setIsRequestChangesModalOpen(false)
+          setSelectedTask(null)
+          setChangeRequestFeedback('')
+        }}
+        title="Request task changes"
+      >
+        <form onSubmit={handleRequestChanges} className="task-form">
+          <p>Describe what the assigned member needs to change. The latest feedback will appear on their task card.</p>
+          <div className="form-group">
+            <label className="form-label" htmlFor="task-change-feedback-page">Requested changes *</label>
+            <textarea
+              id="task-change-feedback-page"
+              className="form-textarea"
+              value={changeRequestFeedback}
+              onChange={(event) => setChangeRequestFeedback(event.target.value)}
+              placeholder="Explain the changes required"
+              rows={5}
+              maxLength={2000}
+              required
+            />
+          </div>
+          <div className="form-actions">
+            <button type="button" className="btn btn-secondary" onClick={() => {
+              setIsRequestChangesModalOpen(false)
+              setSelectedTask(null)
+              setChangeRequestFeedback('')
+            }}>
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={submitting || !changeRequestFeedback.trim()}>
+              {submitting ? <Loader size="sm" /> : 'Review and send'}
             </button>
           </div>
         </form>

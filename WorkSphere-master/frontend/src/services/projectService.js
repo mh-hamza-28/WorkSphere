@@ -26,6 +26,11 @@ const projectService = {
     return response.data.data || response.data
   },
 
+  getMyActivity: async () => {
+    const response = await api.get('/projects/activity')
+    return response.data.data || response.data
+  },
+
   createProject: async (projectData) => {
     const response = await api.post('/projects', projectData)
     return response.data.data || response.data

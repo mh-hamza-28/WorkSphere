@@ -13,13 +13,23 @@
 }
 
 .project-card-owner {
-  background: linear-gradient(145deg, var(--card-background) 0%, var(--owner-card-background) 100%);
-  border-color: var(--owner-card-border);
+  background: #eaf2eb;
+  border-color: #a7c1ad;
+  border-left: 4px solid #568267;
+}
+
+.project-card.project-card-owner {
+  background: #dceddf;
 }
 
 .project-card-member {
-  background: linear-gradient(145deg, var(--card-background) 0%, var(--member-card-background) 100%);
-  border-color: var(--member-card-border);
+  background: #eaf2f8;
+  border-color: #abc2d7;
+  border-left: 4px solid #4d83b3;
+}
+
+.project-card.project-card-member {
+  background: #e2eef8;
 }
 
 .project-owner {
@@ -31,11 +41,85 @@
 }
 
 .project-card-owner .project-owner {
-  color: var(--primary-color);
+  color: #3d7050;
 }
 
 .project-card-member .project-owner {
-  color: var(--gray-600);
+  color: #3e6f98;
+}
+
+.project-card-owner .project-icon {
+  background: #d7e8da;
+  color: #3d7050;
+  box-shadow: none;
+}
+
+.project-card-owner .project-icon span {
+  color: #3d7050;
+}
+
+.project-card-member .project-icon {
+  background: #d8e7f2;
+  color: #3e6f98;
+  box-shadow: none;
+}
+
+.project-card-member .project-icon span {
+  color: #3e6f98;
+}
+
+:root[data-theme='dark'] .project-card-owner {
+  background: #29362c;
+  border-color: #4c5d4a;
+  border-left-color: #748872;
+}
+
+:root[data-theme='dark'] .project-card.project-card-owner {
+  background: #2d392e;
+}
+
+:root[data-theme='dark'] .project-card-member {
+  background: #2b3639;
+  border-color: #4c6263;
+  border-left-color: #748b8d;
+}
+
+:root[data-theme='dark'] .project-card.project-card-member {
+  background: #2b3639;
+}
+
+:root[data-theme='dark'] .project-card-owner .project-owner {
+  color: #afc1a8;
+}
+
+:root[data-theme='dark'] .project-card-member .project-owner {
+  color: #afc0c0;
+}
+
+:root[data-theme='dark'] .project-card-owner .project-icon {
+  background: #364438;
+  color: #afc1a8;
+}
+
+:root[data-theme='dark'] .project-card-owner .project-icon span {
+  color: #afc1a8;
+}
+
+:root[data-theme='dark'] .project-card-member .project-icon {
+  background: #364345;
+  color: #afc0c0;
+}
+
+:root[data-theme='dark'] .project-card-member .project-icon span {
+  color: #afc0c0;
+}
+
+:root[data-theme='dark'] .project-card::before {
+  background: #829386;
+}
+
+:root[data-theme='dark'] .project-icon {
+  box-shadow: none;
 }
 
 .project-card::before {

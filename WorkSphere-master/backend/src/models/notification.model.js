@@ -11,6 +11,7 @@ export const NotificationTypeEnum = {
   ROLE_ASSIGNED: "role_assigned",
   TASK_ASSIGNED: "task_assigned",
   TASK_DEADLINE_REMINDER: "task_deadline_reminder",
+  PROJECT_TIMELINE_UPDATED: "project_timeline_updated",
   TASK_REVIEW_REQUESTED: "task_review_requested",
   TASK_APPROVED: "task_approved",
   TASK_CHANGES_REQUESTED: "task_changes_requested",

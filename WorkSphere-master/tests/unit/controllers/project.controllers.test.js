@@ -4,6 +4,7 @@ import {
   addMembersToProject,
   getProjectById,
   requestToJoinProject,
+  updateProject,
 } from "../../../backend/src/controllers/project.controllers.js";
 import { respondToProjectInvite } from "../../../backend/src/controllers/notification.controllers.js";
 import { ActivityLog } from "../../../backend/src/models/activitylog.model.js";
@@ -11,6 +12,11 @@ import { Notification } from "../../../backend/src/models/notification.model.js"
 import { Project } from "../../../backend/src/models/project.models.js";
 import { ProjectMember } from "../../../backend/src/models/projectmember.models.js";
 import { User } from "../../../backend/src/models/user.model.js";
+import {
+  createProjectSchema,
+  projectIdSchema,
+  updateProjectSchema,
+} from "../../../backend/src/validators/validator.js";
 
 const responseFor = (handler, req) =>
   new Promise((resolve, reject) => {
@@ -29,6 +35,121 @@ const responseFor = (handler, req) =>
       reject,
     );
   });
+
+test("project timeline validation rejects impossible dates and reversed ranges", () => {
+  const validProject = createProjectSchema.safeParse({
+    body: {
+      name: "Product launch",
+      timeline: { startDate: "2026-02-01", targetDate: "2026-03-01", readiness: "IN_PROGRESS" },
+    },
+  });
+  const impossibleDate = createProjectSchema.safeParse({
+    body: { name: "Product launch", timeline: { startDate: "2026-02-30" } },
+  });
+  const reversedRange = createProjectSchema.safeParse({
+    body: {
+      name: "Product launch",
+      timeline: { startDate: "2026-03-01", targetDate: "2026-02-01" },
+    },
+  });
+
+  assert.equal(validProject.success, true);
+  assert.equal(impossibleDate.success, false);
+  assert.equal(reversedRange.success, false);
+});
+
+test("project updates accept partial fields and nullable timeline dates", () => {
+  const projectIdWithUpdateBody = projectIdSchema.safeParse({
+    params: { projectId: "507f1f77bcf86cd799439051" },
+    body: { timeline: { startDate: "2026-04-01", targetDate: "2026-04-30" } },
+  });
+  const partialUpdate = updateProjectSchema.safeParse({
+    body: { description: "Updated description" },
+  });
+  const clearedTimeline = updateProjectSchema.safeParse({
+    body: { timeline: { startDate: null, targetDate: null } },
+  });
+  const legacyTimestamp = updateProjectSchema.safeParse({
+    body: {
+      timeline: {
+        startDate: "2026-04-01T00:00:00.000Z",
+        targetDate: "2026-04-30T00:00:00.000Z",
+      },
+    },
+  });
+  const invalidTimeline = updateProjectSchema.safeParse({
+    body: {
+      timeline: { startDate: "2026-04-15", targetDate: "2026-04-14" },
+    },
+  });
+
+  assert.equal(projectIdWithUpdateBody.success, true);
+  assert.equal(partialUpdate.success, true);
+  assert.equal(clearedTimeline.success, true);
+  assert.equal(legacyTimestamp.success, true);
+  assert.equal(legacyTimestamp.data.body.timeline.startDate, "2026-04-01");
+  assert.equal(legacyTimestamp.data.body.timeline.targetDate, "2026-04-30");
+  assert.equal(invalidTimeline.success, false);
+});
+
+test("timeline updates notify every project member with a summary of the changes", async () => {
+  const projectId = "507f1f77bcf86cd799439051";
+  const adminId = "507f1f77bcf86cd799439052";
+  const memberId = "507f1f77bcf86cd799439053";
+  const existingProject = {
+    _id: projectId,
+    name: "Product launch",
+    timeline: { startDate: "2026-01-01", targetDate: "2026-02-01", readiness: "NOT_STARTED" },
+  };
+  const members = [{ user: adminId }, { user: memberId }];
+  const originalMethods = {
+    findProject: Project.findById,
+    updateProject: Project.findByIdAndUpdate,
+    findMembers: ProjectMember.find,
+    createNotification: Notification.create,
+    populateNotification: Notification.findById,
+    createActivityLog: ActivityLog.create,
+  };
+  const createdNotifications = [];
+  const activityEntries = [];
+
+  Project.findById = async () => existingProject;
+  Project.findByIdAndUpdate = async (_id, update) => ({ ...existingProject, ...update });
+  ProjectMember.find = () => ({ select: async () => members });
+  Notification.create = async (payload) => {
+    const notification = { _id: `timeline-${createdNotifications.length}`, ...payload };
+    createdNotifications.push(notification);
+    return notification;
+  };
+  Notification.findById = (id) => ({
+    populate() { return this; },
+    async lean() { return createdNotifications.find((notification) => notification._id === id); },
+  });
+  ActivityLog.create = async (payload) => { activityEntries.push(payload); };
+
+  try {
+    const response = await responseFor(updateProject, {
+      params: { projectId },
+      body: {
+        timeline: { startDate: "2026-02-01", targetDate: "2026-03-01", readiness: "IN_PROGRESS" },
+      },
+      user: { _id: adminId, fullname: "Project Admin", username: "admin" },
+    });
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(createdNotifications.map(({ recipient }) => recipient), [adminId, memberId]);
+    assert.ok(createdNotifications.every(({ type }) => type === "project_timeline_updated"));
+    assert.ok(createdNotifications[0].message.includes("Start date: 2026-01-01 → 2026-02-01"));
+    assert.ok(activityEntries.some(({ action }) => action === "project.timeline_updated"));
+  } finally {
+    Project.findById = originalMethods.findProject;
+    Project.findByIdAndUpdate = originalMethods.updateProject;
+    ProjectMember.find = originalMethods.findMembers;
+    Notification.create = originalMethods.createNotification;
+    Notification.findById = originalMethods.populateNotification;
+    ActivityLog.create = originalMethods.createActivityLog;
+  }
+});
 
 test("project details use the membership role instead of the account role", async () => {
   const projectId = "507f1f77bcf86cd799439011";

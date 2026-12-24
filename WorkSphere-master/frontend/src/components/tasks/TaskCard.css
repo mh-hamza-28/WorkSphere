@@ -71,6 +71,23 @@
   overflow-wrap: anywhere;
 }
 
+.task-review-feedback {
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border-left: 3px solid #b7791f;
+  border-radius: var(--border-radius);
+  background: #fff8e7;
+  color: #714b18;
+  font-size: 0.875rem;
+}
+
+.task-review-feedback p {
+  margin-top: 0.35rem;
+  color: var(--gray-800);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .task-review-actions {
   display: flex;
   flex-wrap: wrap;
@@ -87,6 +104,31 @@
   font-size: 0.8125rem;
 }
 
+:root[data-theme='dark'] .task-review-feedback {
+  border-left-color: #a58d5c;
+  background: #363126;
+  color: #d2bd8b;
+}
+
+:root[data-theme='dark'] .task-review-feedback p {
+  color: var(--gray-200);
+}
+
+:root[data-theme='dark'] .badge-pending {
+  background: #3b3428;
+  color: #c9ad72;
+  border-color: #5f5137;
+}
+
+:root[data-theme='dark'] .task-card-pending {
+  border-color: #5f5137;
+}
+
+:root[data-theme='dark'] .task-pending-description {
+  background: #353128;
+  color: #d6c6a5;
+}
+
 .task-menu {
   position: relative;
 }
@@ -100,6 +142,59 @@
   font-weight: 600;
   color: var(--gray-900);
   margin-bottom: 0.25rem;
+}
+
+.task-project-name,
+.task-submission-timing {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+}
+
+.task-project-name {
+  margin-bottom: 0.4rem;
+  color: var(--gray-500);
+  font-weight: 600;
+}
+
+.task-submission-timing {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--border-radius);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.task-submission-timing span {
+  overflow-wrap: anywhere;
+}
+
+.task-submission-timing.before-deadline {
+  background: #e8f4eb;
+  color: #2f7042;
+}
+
+.task-submission-timing.after-deadline {
+  background: #fff1e8;
+  color: #9c4a1f;
+}
+
+.task-submission-timing.at-deadline,
+.task-submission-timing.no-deadline {
+  background: var(--gray-100);
+  color: var(--gray-700);
+}
+
+:root[data-theme='dark'] .task-submission-timing.before-deadline {
+  background: #243a2b;
+  color: #a8b99e;
+}
+
+:root[data-theme='dark'] .task-submission-timing.after-deadline {
+  background: #422d25;
+  color: #d0a18a;
 }
 
 .task-description {
@@ -314,4 +409,8 @@
 
 .subtask-input:focus {
   box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.1);
+}
+
+:root[data-theme='dark'] .subtask-input:focus {
+  box-shadow: 0 0 0 2px rgba(149, 166, 145, 0.18);
 }

@@ -9,9 +9,14 @@ import {
   createSubtask,
   reviewTask,
   submitTaskForReview,
+  sendTaskDeadlineReminders,
 } from "../../../backend/src/controllers/task.controllers.js";
 import { ActivityLog } from "../../../backend/src/models/activitylog.model.js";
 import { Notification } from "../../../backend/src/models/notification.model.js";
+import {
+  reviewTaskSchema,
+  updateTaskSchema,
+} from "../../../backend/src/validators/validator.js";
 
 const responseFor = (handler, req) =>
   new Promise((resolve, reject) => {
@@ -30,6 +35,40 @@ const responseFor = (handler, req) =>
       reject,
     );
   });
+
+test("task page edit payload accepts its empty deadline and assignee fields", () => {
+  const result = updateTaskSchema.safeParse({
+    params: { taskId: "507f1f77bcf86cd799439013" },
+    body: {
+      title: "Update project plan",
+      description: "",
+      assignedTo: "",
+      status: "IN_PROGRESS",
+      deadline: "",
+    },
+  });
+
+  assert.equal(result.success, true);
+});
+
+test("task change requests require feedback while approvals do not", () => {
+  const missingFeedback = reviewTaskSchema.safeParse({
+    params: { taskId: "507f1f77bcf86cd799439013" },
+    body: { action: "request_changes" },
+  });
+  const withFeedback = reviewTaskSchema.safeParse({
+    params: { taskId: "507f1f77bcf86cd799439013" },
+    body: { action: "request_changes", feedback: "Add the missing test results." },
+  });
+  const approval = reviewTaskSchema.safeParse({
+    params: { taskId: "507f1f77bcf86cd799439013" },
+    body: { action: "approve" },
+  });
+
+  assert.equal(missingFeedback.success, false);
+  assert.equal(withFeedback.success, true);
+  assert.equal(approval.success, true);
+});
 
 test("reassigning a task clears its previous deadline reminder marker", async () => {
   const taskId = "507f1f77bcf86cd799439013";
@@ -70,6 +109,68 @@ test("reassigning a task clears its previous deadline reminder marker", async ()
     Task.findById = originalFindById;
     Task.findByIdAndUpdate = originalFindByIdAndUpdate;
     ActivityLog.create = originalCreateActivityLog;
+  }
+});
+
+test("unfinished assigned tasks get one notification at each deadline reminder milestone", async () => {
+  const taskId = "507f1f77bcf86cd799439043";
+  const projectId = "507f1f77bcf86cd799439041";
+  const assignedUserId = "507f1f77bcf86cd799439042";
+  const task = {
+    _id: taskId,
+    project: { _id: projectId, name: "Reminder project" },
+    assignedTo: assignedUserId,
+    createdBy: "507f1f77bcf86cd799439044",
+    title: "Complete work",
+    status: "IN_PROGRESS",
+    deadlineReminderStages: [],
+    async save() {},
+  };
+  const originalMethods = {
+    findTasks: Task.find,
+    findAdmins: ProjectMember.find,
+    createNotification: Notification.create,
+    populateNotification: Notification.findById,
+  };
+  const createdNotifications = [];
+
+  Task.find = () => ({ populate: async () => [task] });
+  ProjectMember.find = () => ({ select: async () => [] });
+  Notification.create = async (payload) => {
+    const notification = { _id: `reminder-${createdNotifications.length}`, ...payload };
+    createdNotifications.push(notification);
+    return notification;
+  };
+  Notification.findById = (id) => ({
+    populate() { return this; },
+    async lean() { return createdNotifications.find((notification) => notification._id === id); },
+  });
+
+  try {
+    const milestones = [
+      { key: "24h", milliseconds: 24 * 60 * 60 * 1000, title: "24 hours remaining" },
+      { key: "10h", milliseconds: 10 * 60 * 60 * 1000, title: "10 hours remaining" },
+      { key: "4h", milliseconds: 4 * 60 * 60 * 1000, title: "4 hours remaining" },
+      { key: "59m", milliseconds: 59 * 60 * 1000, title: "59 minutes remaining" },
+    ];
+
+    for (const milestone of milestones) {
+      task.deadline = new Date(Date.now() + milestone.milliseconds - 30_000);
+      await sendTaskDeadlineReminders();
+      assert.equal(createdNotifications.at(-1).title, milestone.title);
+      assert.equal(task.deadlineReminderStages.includes(milestone.key), true);
+    }
+
+    const notificationCount = createdNotifications.length;
+    await sendTaskDeadlineReminders();
+    assert.equal(createdNotifications.length, notificationCount);
+    assert.deepEqual(task.deadlineReminderStages, milestones.map(({ key }) => key));
+    assert.ok(createdNotifications.every(({ recipient }) => recipient === assignedUserId));
+  } finally {
+    Task.find = originalMethods.findTasks;
+    ProjectMember.find = originalMethods.findAdmins;
+    Notification.create = originalMethods.createNotification;
+    Notification.findById = originalMethods.populateNotification;
   }
 });
 
@@ -277,10 +378,10 @@ test("a member submission moves an in-progress task to pending approval", async 
     });
 
     assert.equal(result.statusCode, 200);
-    assert.deepEqual(update, {
-      status: "PENDING_APPROVAL",
-      pendingDescription: "Completed work",
-    });
+    assert.equal(update.$set.status, "PENDING_APPROVAL");
+    assert.equal(update.$set.pendingDescription, "Completed work");
+    assert.ok(update.$set.submittedAt instanceof Date);
+    assert.deepEqual(update.$unset, { reviewFeedback: 1 });
     assert.equal(notificationPayload.recipient, adminId);
   } finally {
     ProjectMember.findOne = originalMethods.findOne;
@@ -352,13 +453,14 @@ test("administrator change requests restore the task to in progress", async () =
   try {
     const result = await responseFor(reviewTask, {
       params: { taskId },
-      body: { action: "request_changes" },
+      body: { action: "request_changes", feedback: "Add the missing test results." },
       user: { _id: "507f1f77bcf86cd799439014" },
     });
 
     assert.equal(result.statusCode, 200);
     assert.equal(update.$set.status, "IN_PROGRESS");
-    assert.deepEqual(update.$unset, { pendingDescription: 1 });
+    assert.equal(update.$set.reviewFeedback, "Add the missing test results.");
+    assert.deepEqual(update.$unset, { pendingDescription: 1, submittedAt: 1 });
   } finally {
     ProjectMember.findOne = originalFindOne;
     Task.findById = originalFindById;
@@ -367,7 +469,7 @@ test("administrator change requests restore the task to in progress", async () =
   }
 });
 
-test("administrator approval marks a pending task done and clears the submission", async () => {
+test("administrator approval marks a pending task done and retains its submission time", async () => {
   const taskId = "507f1f77bcf86cd799439013";
   const projectId = "507f1f77bcf86cd799439011";
   const task = {
@@ -402,7 +504,10 @@ test("administrator approval marks a pending task done and clears the submission
     assert.equal(result.statusCode, 200);
     assert.equal(update.$set.status, "DONE");
     assert.equal(update.$set.description, "Completed work");
-    assert.deepEqual(update.$unset, { pendingDescription: 1 });
+    assert.deepEqual(update.$unset, {
+      pendingDescription: 1,
+      reviewFeedback: 1,
+    });
   } finally {
     ProjectMember.findOne = originalFindOne;
     Task.findById = originalFindById;

@@ -184,3 +184,33 @@
     max-width: 100%;
   }
 }
+
+.project-timeline-fields {
+  margin: 0.25rem 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--gray-200);
+}
+
+.project-timeline-fields h3 {
+  margin-bottom: 0.35rem;
+  color: var(--gray-900);
+  font-size: 0.95rem;
+}
+
+.project-timeline-fields p {
+  margin-bottom: 0.9rem;
+  color: var(--gray-500);
+  font-size: 0.8rem;
+}
+
+.project-timeline-fields .project-timeline-inputs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 640px) {
+  .project-timeline-fields .project-timeline-inputs {
+    grid-template-columns: 1fr;
+  }
+}

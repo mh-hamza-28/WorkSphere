@@ -4,13 +4,26 @@ import { AvailableUserRole } from "../utils/constants.js";
 const objectId = z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid id");
 const optionalText = z.string().trim().max(2000).optional().or(z.literal(""));
 const taskStatus = z.enum(["TODO", "IN_PROGRESS", "DONE"]);
+const profileEmoji = z.enum(["🧭", "📊", "🗂️", "🧩", "🌿", "💡", "⚙️", "📚"]);
 
 const schema = (shape) =>
   z.object({
-    body: z.object(shape.body || {}).strict().optional().default({}),
-    params: z.object(shape.params || {}).strict().optional().default({}),
-    query: z.object(shape.query || {}).strict().optional().default({}),
+    ...(shape.body && {
+      body: z.object(shape.body).strict().optional().default({}),
+    }),
+    ...(shape.params && {
+      params: z.object(shape.params).strict().optional().default({}),
+    }),
+    ...(shape.query && {
+      query: z.object(shape.query).strict().optional().default({}),
+    }),
   });
+
+const isValidDateOnly = (value) => {
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+};
 
 export const registerSchema = schema({
   body: {
@@ -62,6 +75,7 @@ export const updateProfileSchema = schema({
       .regex(/^[a-z0-9_]+$/, "Username can only contain lowercase letters, numbers, and underscores")
       .optional(),
     email: z.string().trim().toLowerCase().email("Invalid email").optional(),
+    profileEmoji: profileEmoji.nullable().optional(),
   },
 });
 
@@ -93,11 +107,43 @@ export const verifyEmailSchema = schema({
   },
 });
 
-export const createProjectSchema = schema({
-  body: {
-    name: z.string().trim().min(1, "Name is required").max(120),
-    description: optionalText,
+const normalizeTimelineDate = (value) => {
+  if (typeof value !== "string") return value;
+  const trimmedValue = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmedValue)) return trimmedValue;
+  if (/^\d{4}-\d{2}-\d{2}T/.test(trimmedValue) && !Number.isNaN(Date.parse(trimmedValue))) {
+    return trimmedValue.slice(0, 10);
+  }
+  return trimmedValue;
+};
+
+const projectTimelineSchema = z.object({
+  startDate: z.preprocess(normalizeTimelineDate, z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isValidDateOnly, "Enter a valid date").nullable().optional()),
+  targetDate: z.preprocess(normalizeTimelineDate, z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isValidDateOnly, "Enter a valid date").nullable().optional()),
+  readiness: z.enum(["NOT_STARTED", "IN_PROGRESS", "READY_FOR_REVIEW", "COMPLETED"]).optional(),
+}).strict();
+
+const projectUpdateSchema = (body) => schema({ body }).refine(
+  ({ body }) => {
+    const { startDate, targetDate } = body.timeline || {};
+    return !startDate || !targetDate || startDate <= targetDate;
   },
+  {
+    path: ["body", "timeline", "targetDate"],
+    message: "Target date must be on or after the start date",
+  },
+);
+
+export const createProjectSchema = projectUpdateSchema({
+  name: z.string().trim().min(1, "Name is required").max(120),
+  description: optionalText,
+  timeline: projectTimelineSchema.optional(),
+});
+
+export const updateProjectSchema = projectUpdateSchema({
+  name: z.string().trim().min(1, "Name is required").max(120).optional(),
+  description: optionalText,
+  timeline: projectTimelineSchema.optional(),
 });
 
 export const projectIdSchema = schema({
@@ -211,8 +257,15 @@ export const reviewTaskSchema = schema({
   },
   body: {
     action: z.enum(["approve", "request_changes"]),
+    feedback: z.string().trim().max(2000).optional(),
   },
-});
+}).refine(
+  ({ body }) => body.action !== "request_changes" || Boolean(body.feedback?.trim()),
+  {
+    path: ["body", "feedback"],
+    message: "Describe the changes requested before sending the review.",
+  },
+);
 
 export const createSubtaskSchema = schema({
   params: {

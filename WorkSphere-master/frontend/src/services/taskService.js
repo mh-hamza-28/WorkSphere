@@ -36,8 +36,9 @@ const taskService = {
     return response.data.data || response.data
   },
 
-  reviewTask: async (taskId, action) => {
-    const response = await api.post(`/tasks/${taskId}/review`, { action })
+  reviewTask: async (taskId, action, feedback) => {
+    const body = feedback === undefined ? { action } : { action, feedback }
+    const response = await api.post(`/tasks/${taskId}/review`, body)
     return response.data.data || response.data
   },
 

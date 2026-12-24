@@ -106,8 +106,8 @@ export const useTasks = (projectId) => {
     return response
   }
 
-  const reviewTask = async (taskId, action) => {
-    const response = await taskService.reviewTask(taskId, action)
+  const reviewTask = async (taskId, action, feedback) => {
+    const response = await taskService.reviewTask(taskId, action, feedback)
     toast.success(action === 'approve' ? 'Task approved and completed' : 'Changes requested')
     await fetchTasks()
     return response

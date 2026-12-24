@@ -6,7 +6,8 @@ import {
   Plus, 
   Trash2,
   ClipboardList,
-  Copy
+  Copy,
+  CalendarDays,
 } from 'lucide-react'
 import { useProject } from '../../hooks/useProjects.js'
 import { useTasks } from '../../hooks/useTasks.js'
@@ -28,12 +29,20 @@ const toDateTimeInputValue = (value) => {
   return offsetDate.toISOString().slice(0, 16)
 }
 
+const toDateInputValue = (value) => {
+  if (!value) return ''
+  const dateOnly = String(value).match(/^(\d{4}-\d{2}-\d{2})(?:T|$)/)
+  if (dateOnly) return dateOnly[1]
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10)
+}
+
 const ProjectDetails = () => {
   const { projectId } = useParams()
   const navigate = useNavigate()
   const { user } = useAuth()
   
-  const { project, members, loading: projectLoading, addMember, removeMember } = useProject(projectId)
+  const { project, members, loading: projectLoading, addMember, removeMember, updateProject } = useProject(projectId)
   const { 
     tasks, 
     loading: tasksLoading, 
@@ -51,9 +60,14 @@ const ProjectDetails = () => {
   const [isCreateTaskModalOpen, setIsCreateTaskModalOpen] = useState(false)
   const [isEditTaskModalOpen, setIsEditTaskModalOpen] = useState(false)
   const [isSubmitReviewModalOpen, setIsSubmitReviewModalOpen] = useState(false)
+  const [isRequestChangesModalOpen, setIsRequestChangesModalOpen] = useState(false)
   const [selectedTask, setSelectedTask] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [submissionDescription, setSubmissionDescription] = useState('')
+  const [changeRequestFeedback, setChangeRequestFeedback] = useState('')
+  const [memberNotFound, setMemberNotFound] = useState(false)
+  const [isTimelineEditing, setIsTimelineEditing] = useState(false)
+  const [timelineForm, setTimelineForm] = useState({ startDate: '', targetDate: '', readiness: 'NOT_STARTED' })
   
   const [memberForm, setMemberForm] = useState({ email: '', role: 'member' })
   const [taskForm, setTaskForm] = useState({ title: '', description: '', assignedTo: '', status: 'TODO', deadline: '' })
@@ -61,20 +75,77 @@ const ProjectDetails = () => {
   const loading = projectLoading || tasksLoading
   const isAdmin = project?.role === 'admin'
   const memberAvatarInitials = getUniqueUserInitials(members.map((member) => member.user || {}))
+  const projectInviteLink = project?.inviteCode
+    ? `${window.location.origin}/projects?join=${encodeURIComponent(project.inviteCode)}`
+    : ''
+
+  const copyProjectInviteLink = async () => {
+    if (!projectInviteLink) {
+      toast.error('A project invitation link is not available.')
+      return
+    }
+
+    try {
+      await navigator.clipboard.writeText(projectInviteLink)
+      toast.success('Invitation link copied')
+    } catch (error) {
+      console.error('Failed to copy the project invitation link:', error)
+      toast.error('Could not copy the invitation link')
+    }
+  }
 
   const handleAddMember = async (e) => {
     e.preventDefault()
+    setMemberNotFound(false)
     setSubmitting(true)
     try {
       await addMember(memberForm.email, memberForm.role)
       setIsAddMemberModalOpen(false)
       setMemberForm({ email: '', role: 'member' })
     } catch (error) {
-      toast.error(
-        error.response?.status === 404
-          ? 'No WorkSphere account exists for that email. Share the project join code instead.'
-          : error.response?.data?.message || 'Could not add project member',
-      )
+      if (error.response?.status === 404 && /user does not exist/i.test(error.response?.data?.message || '')) {
+        setMemberNotFound(true)
+        toast.error('User does not exist in WorkSphere. Send them the project link to join.')
+      } else {
+        toast.error(error.response?.data?.message || 'Could not add project member')
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const openTimelineEditor = () => {
+    setTimelineForm({
+      startDate: toDateInputValue(project.timeline?.startDate),
+      targetDate: toDateInputValue(project.timeline?.targetDate),
+      readiness: project.timeline?.readiness || 'NOT_STARTED',
+    })
+    setIsTimelineEditing(true)
+  }
+
+  const handleTimelineUpdate = async (event) => {
+    event.preventDefault()
+    if (
+      timelineForm.startDate &&
+      timelineForm.targetDate &&
+      timelineForm.targetDate < timelineForm.startDate
+    ) {
+      toast.error('Target date must be on or after the start date')
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      await updateProject({
+        timeline: {
+          ...timelineForm,
+          startDate: timelineForm.startDate || null,
+          targetDate: timelineForm.targetDate || null,
+        },
+      })
+      setIsTimelineEditing(false)
+    } catch (error) {
+      console.error('Failed to update project timeline:', error)
     } finally {
       setSubmitting(false)
     }
@@ -147,10 +218,36 @@ const ProjectDetails = () => {
   }
 
   const handleReviewTask = async (taskId, action) => {
+    if (action === 'request_changes') {
+      setSelectedTask(tasks.find((task) => task._id === taskId) || null)
+      setChangeRequestFeedback('')
+      setIsRequestChangesModalOpen(true)
+      return
+    }
+
     try {
       await reviewTask(taskId, action)
     } catch (error) {
       toast.error(error.response?.data?.message || 'Could not review this task')
+    }
+  }
+
+  const handleRequestChanges = async (event) => {
+    event.preventDefault()
+    const feedback = changeRequestFeedback.trim()
+    if (!selectedTask || !feedback) return
+    if (!window.confirm(`Send this requested feedback for "${selectedTask.title}"?`)) return
+
+    setSubmitting(true)
+    try {
+      await reviewTask(selectedTask._id, 'request_changes', feedback)
+      setIsRequestChangesModalOpen(false)
+      setSelectedTask(null)
+      setChangeRequestFeedback('')
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not send the change request')
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -230,21 +327,90 @@ const ProjectDetails = () => {
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(
-                  `${window.location.origin}/projects?join=${project.inviteCode}`,
-                )
-                toast.success('Invitation link copied')
-              } catch {
-                toast.error('Could not copy the invitation link')
-              }
-            }}
+            onClick={copyProjectInviteLink}
           >
             <Copy size={16} /> Copy link
           </button>
         </div>
       )}
+
+      <section className="project-timeline">
+        <div className="project-timeline-heading">
+          <div className="project-timeline-title">
+            <CalendarDays size={18} aria-hidden="true" />
+            <h2>Project timeline</h2>
+          </div>
+          {isAdmin && !isTimelineEditing && (
+            <button type="button" className="btn btn-secondary" onClick={openTimelineEditor}>
+              Edit timeline
+            </button>
+          )}
+        </div>
+        {isTimelineEditing ? (
+          <form className="project-timeline-form" onSubmit={handleTimelineUpdate}>
+            <div className="project-timeline-inputs">
+              <div className="form-group">
+                <label className="form-label" htmlFor="timeline-start-date">Start date</label>
+                <input
+                  id="timeline-start-date"
+                  type="date"
+                  className="form-input"
+                  value={timelineForm.startDate}
+                  onChange={(event) => setTimelineForm({ ...timelineForm, startDate: event.target.value })}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="timeline-target-date">Target date</label>
+                <input
+                  id="timeline-target-date"
+                  type="date"
+                  className="form-input"
+                  min={timelineForm.startDate || undefined}
+                  value={timelineForm.targetDate}
+                  onChange={(event) => setTimelineForm({ ...timelineForm, targetDate: event.target.value })}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="timeline-readiness">Readiness</label>
+                <select
+                  id="timeline-readiness"
+                  className="form-input"
+                  value={timelineForm.readiness}
+                  onChange={(event) => setTimelineForm({ ...timelineForm, readiness: event.target.value })}
+                >
+                  <option value="NOT_STARTED">Not started</option>
+                  <option value="IN_PROGRESS">In progress</option>
+                  <option value="READY_FOR_REVIEW">Ready for review</option>
+                  <option value="COMPLETED">Completed</option>
+                </select>
+              </div>
+            </div>
+            <div className="form-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => setIsTimelineEditing(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={submitting}>
+                {submitting ? <Loader size="sm" /> : 'Save timeline'}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="project-timeline-summary">
+            <div>
+              <span>Start date</span>
+              <strong>{project.timeline?.startDate || 'Not set'}</strong>
+            </div>
+            <div>
+              <span>Target date</span>
+              <strong>{project.timeline?.targetDate || 'Not set'}</strong>
+            </div>
+            <div>
+              <span>Readiness</span>
+              <strong>{(project.timeline?.readiness || 'NOT_STARTED').replace(/_/g, ' ').toLowerCase().replace(/^\w/, (letter) => letter.toUpperCase())}</strong>
+            </div>
+          </div>
+        )}
+      </section>
 
       <div className="tabs">
         <button 
@@ -284,6 +450,7 @@ const ProjectDetails = () => {
                   <TaskCard
                     key={task._id}
                     task={task}
+                    projectName={project.name}
                     projectMembers={members}
                     isAdmin={isAdmin}
                     currentUserId={user?._id}
@@ -309,6 +476,7 @@ const ProjectDetails = () => {
                   <TaskCard
                     key={task._id}
                     task={task}
+                    projectName={project.name}
                     projectMembers={members}
                     isAdmin={isAdmin}
                     currentUserId={user?._id}
@@ -334,6 +502,7 @@ const ProjectDetails = () => {
                   <TaskCard
                     key={task._id}
                     task={task}
+                    projectName={project.name}
                     projectMembers={members}
                     isAdmin={isAdmin}
                     currentUserId={user?._id}
@@ -359,6 +528,7 @@ const ProjectDetails = () => {
                   <TaskCard
                     key={task._id}
                     task={task}
+                    projectName={project.name}
                     projectMembers={members}
                     isAdmin={isAdmin}
                     currentUserId={user?._id}
@@ -429,11 +599,27 @@ const ProjectDetails = () => {
               type="email"
               className="form-input"
               value={memberForm.email}
-              onChange={(e) => setMemberForm({ ...memberForm, email: e.target.value })}
+              onChange={(e) => {
+                setMemberForm({ ...memberForm, email: e.target.value })
+                setMemberNotFound(false)
+              }}
               placeholder="Enter member's email"
               required
             />
           </div>
+          {memberNotFound && (
+            <div className="member-not-found" role="alert">
+              <p>This email is not registered yet. Send them this link and ask them to sign in or create an account, then paste the same link under Projects → Join with link.</p>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={copyProjectInviteLink}
+                disabled={!projectInviteLink}
+              >
+                <Copy size={16} /> Copy project link
+              </button>
+            </div>
+          )}
           <div className="form-group">
             <label className="form-label">Role</label>
             <select
@@ -487,6 +673,41 @@ const ProjectDetails = () => {
             </button>
             <button type="submit" className="btn btn-primary" disabled={submitting || !submissionDescription.trim()}>
               {submitting ? <Loader size="sm" /> : 'Submit for review'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        isOpen={isRequestChangesModalOpen}
+        onClose={() => {
+          setIsRequestChangesModalOpen(false)
+          setSelectedTask(null)
+          setChangeRequestFeedback('')
+        }}
+        title="Request task changes"
+      >
+        <form onSubmit={handleRequestChanges} className="task-form">
+          <p>Describe what the assigned member needs to change. The feedback will be included with their task notification.</p>
+          <div className="form-group">
+            <label className="form-label" htmlFor="task-change-feedback">Requested changes *</label>
+            <textarea
+              id="task-change-feedback"
+              className="form-textarea"
+              value={changeRequestFeedback}
+              onChange={(event) => setChangeRequestFeedback(event.target.value)}
+              placeholder="Explain the changes required"
+              rows={5}
+              maxLength={2000}
+              required
+            />
+          </div>
+          <div className="form-actions">
+            <button type="button" className="btn btn-secondary" onClick={() => setIsRequestChangesModalOpen(false)}>
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={submitting || !changeRequestFeedback.trim()}>
+              {submitting ? <Loader size="sm" /> : 'Review and send'}
             </button>
           </div>
         </form>

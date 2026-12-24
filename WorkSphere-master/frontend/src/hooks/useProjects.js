@@ -2,6 +2,14 @@ import { useState, useEffect, useCallback } from 'react'
 import projectService from '../services/projectService.js'
 import toast from 'react-hot-toast'
 
+const getProjectErrorMessage = (error, fallback) => {
+  const errors = error.response?.data?.errors
+  const details = Array.isArray(errors)
+    ? errors.map((item) => Object.values(item).join(': ')).filter(Boolean).join('; ')
+    : ''
+  return details || error.response?.data?.message || fallback
+}
+
 export const useProjects = () => {
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(false)
@@ -50,7 +58,7 @@ export const useProjects = () => {
       await fetchProjects()
       return response
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to update project')
+      toast.error(getProjectErrorMessage(err, 'Failed to update project'))
       throw err
     }
   }
@@ -125,7 +133,11 @@ export const useProject = (projectId) => {
       toast.success('Project request sent to user')
       await fetchProject()
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to add member')
+      const unknownUser =
+        err.response?.status === 404 && /user does not exist/i.test(err.response?.data?.message || '')
+      if (!unknownUser) {
+        toast.error(err.response?.data?.message || 'Failed to add member')
+      }
       throw err
     }
   }
@@ -137,6 +149,18 @@ export const useProject = (projectId) => {
       await fetchProject()
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to remove member')
+      throw err
+    }
+  }
+
+  const updateProject = async (projectData) => {
+    try {
+      const response = await projectService.updateProject(projectId, projectData)
+      toast.success('Project timeline updated successfully')
+      await fetchProject()
+      return response
+    } catch (err) {
+      toast.error(getProjectErrorMessage(err, 'Failed to update project timeline'))
       throw err
     }
   }
@@ -160,6 +184,7 @@ export const useProject = (projectId) => {
     refetch: fetchProject,
     addMember,
     removeMember,
+    updateProject,
     updateMemberRole,
   }
 }
