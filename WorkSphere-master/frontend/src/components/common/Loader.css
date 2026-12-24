@@ -41,6 +41,10 @@
   z-index: 9999;
 }
 
+:root[data-theme='dark'] .loader-fullscreen {
+  background-color: rgba(28, 32, 28, 0.92);
+}
+
 @keyframes spin {
   to {
     transform: rotate(360deg);

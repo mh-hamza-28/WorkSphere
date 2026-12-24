@@ -1,13 +1,12 @@
-# WorkSphere - Project Management Application
+# WorkSphere
 
-A full-stack Project Management Application built with the MERN stack (MongoDB, Express, React, Node.js). WorkSphere helps teams collaborate, manage projects, track tasks, and organize work efficiently.
+WorkSphere is a full-stack project management app for organizing team projects, assigning and tracking work, and keeping project changes visible. It combines project roles, task workflows, email verification, live notifications, and project activity history in one workspace.
 
-Website url- https://workspheremanagement.netlify.app/
+**Live application:** [workspheremanagement.netlify.app](https://workspheremanagement.netlify.app/)
 
-![WorkSphere](https://img.shields.io/badge/WorkSphere-Project%20Management-blue)
-![Node.js](https://img.shields.io/badge/Node.js-20.19%2B-green)
-![React](https://img.shields.io/badge/React-18%2B-blue)
-![MongoDB](https://img.shields.io/badge/MongoDB-5.0%2B-green)
+![Node.js 20.19+](https://img.shields.io/badge/Node.js-20.19%2B-43853D)
+![React 18](https://img.shields.io/badge/React-18-149ECA)
+![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47A248)
 
 ## Features
 
@@ -20,27 +19,22 @@ Website url- https://workspheremanagement.netlify.app/
 - Role-based access control
 
 ### Project Management
-- Create, update, and delete projects
-- Add/remove project members
-- Assign admin or member roles
-- View all your projects in one place
-- Project details with member list
-- Shareable project join codes with administrator-approved join requests
-- Project activity history and notifications for project administrators
+- Create and manage projects, members, and admin/member roles
+- Share invitation links with registered or new users; administrators approve join requests
+- Set project start and target dates plus a readiness status; admins can edit, members can view
+- Review project activity history and notifications
 
 ### Task Management
-- Create, update, and delete tasks
-- Assign tasks to team members
-- Track task status (To Do, In Progress, Done)
-- Create subtasks for detailed tracking
-- Mark subtasks as complete
-- Kanban board view in project details
+- Create tasks, assign project members, set deadlines, and track status on a Kanban board
+- Submit completed work for administrator review and create subtasks for smaller steps
+- Receive deadline reminders at 24 hours, 10 hours, 4 hours, and 59 minutes for unfinished assigned tasks
 
-### Dashboard
-- Overview of all projects and tasks
-- Statistics showing project progress
-- Recent projects quick access
-- Task distribution by status
+### Workspace & communication
+- Dashboard summaries for projects and task progress
+- In-app notifications, with live updates through Socket.IO
+- Personal activity history across projects
+- Light and dark themes
+- Email verification and password reset flows
 
 ## Tech Stack
 
@@ -53,8 +47,8 @@ Website url- https://workspheremanagement.netlify.app/
 - **Bcrypt** - Password hashing
 - **Gmail API** - Email delivery with OAuth 2.0
 - **Multer** - File uploads
-- **CORS** - Cross-origin requests
-- **POSTMAN** - Testing routes
+- **Socket.IO** - Live notification delivery
+- **Zod** - Request validation
 
 ### Frontend
 - **React 18** - UI library
@@ -79,83 +73,38 @@ Before running this application, make sure you have the following installed:
 ### 1. Clone the Repository
 
 ```bash
-git clone <your-repo-url>
-cd <repository-directory>
-cd WorkSphere-master
+git clone https://github.com/mh-hamza-28/WorkSphere.git
+cd WorkSphere/WorkSphere-master
 ```
 
-### 2. Backend Setup
+### 2. Configure and install the backend
 
 ```bash
-# Enter the application directory
-cd WorkSphere-master
-
-# Install backend dependencies
 npm install
-
-# Create environment file
-cp .env.example .env
-
-# Edit .env file with your configuration
 ```
 
-**Required environment variables for backend:**
+Create `WorkSphere-master/.env` from `.env.example` (PowerShell: `Copy-Item .env.example .env`) and configure the required values below. Keep `.env` private and out of version control.
 
-Use the variables in `WorkSphere-master/.env.example`. Replace the MongoDB URI,
-both JWT secrets, and Gmail OAuth values with your own values. Do not commit
-the `.env` file.
-
-### 3. Frontend Setup
+### 3. Configure and install the frontend
 
 ```bash
-# Navigate to frontend directory
 cd frontend
-
-# Install frontend dependencies
 npm install
-
-# Create environment file
-cp .env.example .env
 ```
 
-**Required environment variables for frontend:**
-
-The frontend `.env.example` contains local development URLs. Copy it to `.env`
-for local development. Netlify can use the configured API proxy without
-`VITE_API_URL`; set `VITE_SOCKET_URL` to the backend origin in production.
+Create `WorkSphere-master/frontend/.env` from its `.env.example` (PowerShell: `Copy-Item .env.example .env`). The example is set up for local development.
 
 ## Running the Application
 
-### Option 1: Run Backend and Frontend Separately
+Use two terminals:
 
-**Terminal 1 - Backend:**
+**Terminal 1 — backend** (from `WorkSphere-master`):
 ```bash
-# From the root directory
-npm run dev
-# or
-npm start
-```
-
-**Terminal 2 - Frontend:**
-```bash
-# From the frontend directory
-cd frontend
 npm run dev
 ```
 
-### Option 2: Using Concurrently (Recommended)
-
-Install `concurrently` to run both with one command:
-
+**Terminal 2 — frontend** (from `WorkSphere-master/frontend`):
 ```bash
-# In the root directory
-npm install -g concurrently
-
-# Add this script to root package.json:
-# "scripts": {
-#   "dev": "concurrently \"npm run dev\" \"cd frontend && npm run dev\""
-# }
-
 npm run dev
 ```
 
@@ -216,13 +165,14 @@ in the frontend or commit them.
 | GET | `/api/v1/projects` | Get all projects |
 | POST | `/api/v1/projects` | Create project |
 | GET | `/api/v1/projects/:id` | Get project details |
-| PUT | `/api/v1/projects/:id` | Update project |
+| PUT | `/api/v1/projects/:id` | Admin update, including project timeline |
 | DELETE | `/api/v1/projects/:id` | Delete project |
 | GET | `/api/v1/projects/:id/members` | Get members |
 | POST | `/api/v1/projects/:id/members` | Add member |
 | GET | `/api/v1/projects/join/:inviteCode` | Preview a project using its join code |
 | POST | `/api/v1/projects/join/:inviteCode` | Request to join a project |
 | GET | `/api/v1/projects/:id/logs` | Read project activity (project admins only) |
+| GET | `/api/v1/projects/activity` | Read the authenticated user's activity across projects |
 | PUT | `/api/v1/projects/:id/members/:userId` | Update role |
 | DELETE | `/api/v1/projects/:id/members/:userId` | Remove member |
 
@@ -253,38 +203,43 @@ in the frontend or commit them.
 ```
 WorkSphere-master/
 ├── backend/src/
-│   ├── controllers/     # Route controllers
-│   ├── db/              # Database connection
-│   ├── middlewares/     # Auth & validation middleware
-│   ├── models/          # Mongoose models
-│   ├── routes/          # API routes
-│   ├── services/        # Notification services
-│   ├── utils/           # Helpers and Socket.IO
-│   └── validators/      # Input validation
-├── frontend/            # React frontend
+│   ├── controllers/     # Request handlers and business workflows
+│   ├── db/              # MongoDB connection
+│   ├── middlewares/     # Authentication and request validation
+│   ├── models/          # Mongoose data models
+│   ├── routes/          # Versioned API routes
+│   ├── services/        # Notifications and activity logging
+│   ├── utils/           # Shared helpers and Socket.IO
+│   └── validators/      # Zod schemas
+├── frontend/            # React single-page application
 │   ├── src/
-│   │   ├── components/  # Reusable components
-│   │   ├── context/     # React context
-│   │   ├── hooks/       # Custom hooks
-│   │   ├── pages/       # Page components
-│   │   ├── services/    # API services
-│   │   └── styles/      # CSS files
+│   │   ├── components/  # Shared UI and layout
+│   │   ├── context/     # Authentication and app context
+│   │   ├── hooks/       # Data and state hooks
+│   │   ├── pages/       # Route-level screens
+│   │   ├── services/    # API clients
+│   │   └── styles/      # Global CSS and theme variables
 │   └── public/
-├── index.js             # HTTP and Socket.IO entry point
+├── index.js             # HTTP server, Socket.IO, reminder scheduler
 ├── package.json
 └── .env.example
 ```
 
 ## User Roles
 
-- **Admin:** Full access to project - can edit, delete, manage members
-- **Member:** Can view project and tasks, update assigned tasks
+- **Admin:** Manage project details and timeline, members, and tasks; review submitted work.
+- **Member:** View project details and timeline, and update tasks assigned to them.
 
 ## Task Status
 
 - **TODO:** Task is pending
 - **IN_PROGRESS:** Task is being worked on
+- **PENDING_APPROVAL:** Assignee submitted work for administrator review
 - **DONE:** Task is completed
+
+Assigned tasks that are not done receive deadline reminders at 24 hours, 10 hours,
+4 hours, and 59 minutes remaining. The backend checks for reminder milestones
+once per minute.
 
 ## Development Commands
 
@@ -301,6 +256,17 @@ npm run dev      # Start dev server
 npm run build    # Build for production
 npm run preview  # Preview production build
 ```
+
+### Tests
+
+From `WorkSphere-master`, run the backend unit and route smoke tests:
+
+```bash
+npm test
+```
+
+The frontend production bundle can be checked with `npm run build` from
+`WorkSphere-master/frontend`.
 
 ## Contributing
 
@@ -366,4 +332,4 @@ Created by Hamza
 
 ---
 
-**Happy Project Managing with WorkSphere! 🚀**
+WorkSphere — plan clearly, collaborate confidently.

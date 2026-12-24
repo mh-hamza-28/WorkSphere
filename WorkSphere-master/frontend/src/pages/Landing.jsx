@@ -8,6 +8,7 @@ import {
   Rocket,
   Star
 } from 'lucide-react'
+import BrandLogo from '../components/common/BrandLogo.jsx'
 import './Landing.css'
 
 const Landing = () => {
@@ -16,9 +17,15 @@ const Landing = () => {
       {/* Hero Section */}
       <section className="hero-section">
         <div className="hero-content">
+          <div className="hero-branding">
+            <BrandLogo className="hero-brand-logo" />
+            <div>
+              <span className="hero-brand-name">WorkSphere</span>
+              <p className="hero-brand-slogan">Connect. Collaborate. Innovate.</p>
+            </div>
+          </div>
           <h1 className="hero-title">
-            Manage Projects with
-            <span className="gradient-text"> WorkSphere</span>
+            Manage projects with clarity.
           </h1>
           <p className="hero-subtitle">
             The ultimate project management solution for teams who want to collaborate efficiently, 
@@ -186,11 +193,13 @@ const Landing = () => {
         <div className="footer-content">
           <div className="footer-brand">
             <div className="footer-logo">
-              <span className="logo-icon">W</span>
+              <BrandLogo className="footer-brand-logo" />
               <span className="logo-text">WorkSphere</span>
             </div>
             <p className="footer-tagline">Empowering teams to achieve more together.</p>
+            <a href="mailto:workspheremanagement@gmail.com">Contact Us at workspheremanagement@gmail.com</a>
           </div>
+
           <div className="footer-links">
             <div className="footer-link-group">
               <h4><u>Product</u></h4>
@@ -207,7 +216,7 @@ const Landing = () => {
             <div className="footer-link-group">
               <h4><u>Support</u></h4>
               <Link to="/register">Help Center</Link>
-              <Link to="/register">Contact</Link>
+              <a href="mailto:workspheremanagement@gmail.com">Contact</a>
               <Link to="/register">Status</Link>
             </div>
           </div>

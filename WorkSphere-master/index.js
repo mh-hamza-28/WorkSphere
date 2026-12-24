@@ -37,7 +37,7 @@ connectDB()
         sendTaskDeadlineReminders().catch((error) => {
             logger.error("Failed to send deadline reminders", { stack: error.stack });
         });
-    }, 60 * 60 * 1000);
+    }, 60 * 1000);
 
     server.listen(port, async () => {
         logger.info(`Server is running on port ${port}`);
