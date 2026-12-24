@@ -284,16 +284,112 @@
 
 @media (max-width: 600px) {
   .dashboard-page .stats-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .dashboard-task-overview-heading {
     align-items: flex-start;
-    flex-direction: column;
   }
 
   .dashboard-progress-heading {
     align-items: flex-start;
-    flex-direction: column;
+  }
+}
+
+.dashboard-page .stats-grid {
+  gap: 10px;
+}
+
+.dashboard-page .stat-card-link {
+  padding: 14px 12px;
+  background: var(--bg-secondary);
+  box-shadow: none;
+}
+
+.dashboard-section {
+  padding: 1.25rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--bg-secondary);
+  box-shadow: none;
+}
+
+.dashboard-progress {
+  padding: 14px 16px;
+  background: var(--bg-secondary);
+}
+
+.stat-card-projects {
+  --metric-color: var(--brand-muted);
+  --metric-tint: var(--bg-tertiary);
+}
+
+.stat-card-tasks {
+  --metric-color: var(--brand-primary);
+  --metric-tint: var(--bg-tertiary);
+}
+
+.stat-card-completed {
+  --metric-color: var(--success-color);
+  --metric-tint: var(--bg-tertiary);
+}
+
+.stat-card-in-progress {
+  --metric-color: var(--warning-color);
+  --metric-tint: var(--bg-tertiary);
+}
+
+.stat-card-todo,
+.stat-card-review {
+  --metric-color: var(--brand-muted);
+  --metric-tint: var(--bg-tertiary);
+}
+
+.dashboard-page .stat-card-link .stat-icon {
+  color: var(--metric-color);
+  background: var(--metric-tint);
+}
+
+:root[data-theme='dark'] .dashboard-page .stat-card-link {
+  border-color: var(--border-subtle);
+}
+
+:root[data-theme='dark'] .dashboard-page .stat-card-link .stat-value {
+  color: var(--metric-color);
+}
+
+@media (max-width: 600px) {
+  .dashboard-page .stats-grid {
+    gap: 8px;
+  }
+
+  .dashboard-page .stat-card-link {
+    gap: 0.6rem;
+    padding: 11px 9px;
+  }
+
+  .dashboard-page .stat-card-link .stat-icon {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+  }
+
+  .dashboard-page .stat-card-link .stat-value {
+    font-size: 1.25rem;
+  }
+
+  .dashboard-page .stat-card-link .stat-label {
+    font-size: 0.7rem;
+  }
+
+  .stat-card-arrow {
+    width: 14px;
+    flex: 0 0 14px;
+  }
+}
+
+@media (max-width: 360px) {
+  .dashboard-page .stats-grid {
+    grid-template-columns: 1fr;
   }
 }

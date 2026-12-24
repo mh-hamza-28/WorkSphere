@@ -30,6 +30,15 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config
 
+    if (error.response?.status === 504) {
+      const message = 'Internal server error. Please try again.'
+      const responseData = error.response.data
+      error.message = message
+      error.response.data = responseData && typeof responseData === 'object' && !Array.isArray(responseData)
+        ? { ...responseData, message }
+        : { message }
+    }
+
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true
 

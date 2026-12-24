@@ -6,21 +6,31 @@ import {
   FolderKanban, 
   BarChart3, 
   Rocket,
-  Star
+  Sun,
+  Moon
 } from 'lucide-react'
 import BrandLogo from '../components/common/BrandLogo.jsx'
 import './Landing.css'
 
-const Landing = () => {
+const Landing = ({ theme, onThemeChange }) => {
   return (
     <div className="landing-page">
+      <button
+        type="button"
+        className="landing-theme-toggle"
+        onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
+        aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+        title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+      >
+        {theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}
+      </button>
       {/* Hero Section */}
       <section className="hero-section">
         <div className="hero-content">
           <div className="hero-branding">
             <BrandLogo className="hero-brand-logo" />
             <div>
-              <span className="hero-brand-name">WorkSphere</span>
+              <span className="hero-brand-name" style={{ fontSize: '2rem' }}>WorkSphere</span>
               <p className="hero-brand-slogan">Connect. Collaborate. Innovate.</p>
             </div>
           </div>
@@ -84,8 +94,8 @@ const Landing = () => {
       {/* Features Section */}
       <section id="features-section" className="features-section">
         <div className="section-header">
-          <h2 className="section-title" style={{ color: '#1a1a2e' }}><u>Everything You Need</u></h2>
-          <p className="section-subtitle" style={{ color: '#1a1a2e' }}>
+          <h2 className="section-title"><u>Everything You Need</u></h2>
+          <p className="section-subtitle">
             <u>Powerful features to help your team succeed</u>
           </p>
         </div>
@@ -138,8 +148,8 @@ const Landing = () => {
       {/* How It Works Section */}
       <section className="how-it-works-section">
         <div className="section-header">
-          <h2 className="section-title" style={{ color: '#1a1a2e' }}><u>How It Works</u></h2>
-          <p className="section-subtitle" style={{ color: '#1a1a2e' }}>
+          <h2 className="section-title"><u>How It Works</u></h2>
+          <p className="section-subtitle">
            <u>Get started in 3 simple steps</u>
           </p>
         </div>
@@ -204,20 +214,14 @@ const Landing = () => {
             <div className="footer-link-group">
               <h4><u>Product</u></h4>
               <a href="#features-section">Features</a>
-              <Link to="/register">Pricing</Link>
-              <Link to="/register">Security</Link>
             </div>
             <div className="footer-link-group">
               <h4><u>Company</u></h4>
               <Link to="/register">About</Link>
-              <Link to="/register">Blog</Link>
-              <Link to="/register">Careers</Link>
             </div>
             <div className="footer-link-group">
               <h4><u>Support</u></h4>
-              <Link to="/register">Help Center</Link>
-              <a href="mailto:workspheremanagement@gmail.com">Contact</a>
-              <Link to="/register">Status</Link>
+              <a href="mailto:workspheremanagement@gmail.com">Help Center</a>
             </div>
           </div>
         </div>

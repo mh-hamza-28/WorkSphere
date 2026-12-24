@@ -3,7 +3,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: var(--bg-primary);
   padding: 1rem;
 }
 
@@ -16,7 +16,8 @@
   position: relative;
   background-color: var(--white);
   border-radius: 16px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-sm);
   padding: 2.5rem;
 }
 
@@ -262,27 +263,28 @@
 }
 
 :root[data-theme='dark'] .auth-page {
-  background: #20251f;
+  background: var(--bg-primary);
 }
 
 :root[data-theme='dark'] .auth-card {
-  border: 1px solid #3c433c;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+  border-color: var(--border-subtle);
+  background: var(--bg-secondary);
+  box-shadow: var(--shadow-sm);
 }
 
 :root[data-theme='dark'] .auth-error {
-  background: #3e2d2b;
-  border-color: #674641;
-  color: #d69a90;
+  background: var(--danger-light);
+  border-color: var(--danger-color);
+  color: #fca5a5;
 }
 
 :root[data-theme='dark'] .auth-success,
 :root[data-theme='dark'] .success-icon {
-  background: #303a30;
-  border-color: #50634c;
-  color: #a7ba9c;
+  background: var(--success-light);
+  border-color: var(--success-color);
+  color: var(--success-color);
 }
 
 :root[data-theme='dark'] .input-wrapper.error .form-input {
-  box-shadow: 0 0 0 3px rgba(197, 130, 120, 0.16);
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.16);
 }

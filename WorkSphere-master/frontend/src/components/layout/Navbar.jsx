@@ -1,4 +1,4 @@
-import { Bell, CheckSquare, Maximize2, Menu, Minimize2, Palette, X } from 'lucide-react'
+import { Bell, CheckSquare, Maximize2, Menu, Minimize2, Moon, Sun, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext.jsx'
 import UserAvatar from '../common/UserAvatar.jsx'
@@ -8,11 +8,6 @@ import { useNotifications } from '../../hooks/useNotifications.js'
 import toast from 'react-hot-toast'
 import BrandLogo from '../common/BrandLogo.jsx'
 import './Navbar.css'
-
-const themes = [
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-]
 
 const Navbar = ({ onMenuToggle, theme, onThemeChange }) => {
   const { user, isAuthenticated } = useAuth()
@@ -81,20 +76,15 @@ const Navbar = ({ onMenuToggle, theme, onThemeChange }) => {
       </div>
 
       <div className="navbar-right">
-        <label className="theme-control">
-          <Palette size={17} aria-hidden="true" />
-          <span className="visually-hidden">Color theme</span>
-          <select
-            value={theme}
-            onChange={(event) => onThemeChange(event.target.value)}
-            aria-label="Color theme"
-            title="Choose color theme"
-          >
-            {themes.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </select>
-        </label>
+        <button
+          type="button"
+          className="theme-toggle"
+          onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
+          aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+          title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+        >
+          {theme === 'dark' ? <Sun size={19} aria-hidden="true" /> : <Moon size={19} aria-hidden="true" />}
+        </button>
 
         <div className="notification-wrap">
           <button
