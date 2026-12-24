@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { once } from "node:events";
 import test, { after, before } from "node:test";
 import jwt from "jsonwebtoken";
+import { ActivityLog } from "../../../backend/src/models/activitylog.model.js";
 import { User } from "../../../backend/src/models/user.model.js";
 
 process.env.LOG_LEVEL = "error";
@@ -132,7 +133,7 @@ test("verification POST confirms a pending email change without changing the acc
   }
 });
 
-test("profile update validates and saves the full name and username", async () => {
+test("profile update saves profile fields and records account activity", async () => {
   const user = {
     _id: "507f1f77bcf86cd799439017",
     email: "profile@example.test",
@@ -145,6 +146,7 @@ test("profile update validates and saves the full name and username", async () =
   const originalMethods = {
     findById: User.findById,
     findOne: User.findOne,
+    createActivityLog: ActivityLog.create,
   };
   const previousSecret = process.env.ACCESS_TOKEN_SECRET;
   process.env.ACCESS_TOKEN_SECRET = "test-access-token-secret";
@@ -153,6 +155,11 @@ test("profile update validates and saves the full name and username", async () =
     then: (resolve, reject) => Promise.resolve(user).then(resolve, reject),
   });
   User.findOne = async () => null;
+  let activityPayload;
+  ActivityLog.create = async (payload) => {
+    activityPayload = payload;
+    return payload;
+  };
   const token = jwt.sign({ _id: user._id }, process.env.ACCESS_TOKEN_SECRET);
 
   try {
@@ -162,7 +169,7 @@ test("profile update validates and saves the full name and username", async () =
         authorization: `Bearer ${token}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({ fullname: "Updated Name", username: "new_name" }),
+      body: JSON.stringify({ fullname: "Updated Name", username: "new_name", profileEmoji: "📊" }),
     });
     const body = await response.json();
 
@@ -170,9 +177,13 @@ test("profile update validates and saves the full name and username", async () =
     assert.equal(body.message, "Profile updated successfully");
     assert.equal(user.fullname, "Updated Name");
     assert.equal(user.username, "new_name");
+    assert.equal(user.profileEmoji, "📊");
+    assert.equal(activityPayload.action, "profile.updated");
+    assert.match(activityPayload.details, /profile picture/);
   } finally {
     User.findById = originalMethods.findById;
     User.findOne = originalMethods.findOne;
+    ActivityLog.create = originalMethods.createActivityLog;
     if (previousSecret === undefined) delete process.env.ACCESS_TOKEN_SECRET;
     else process.env.ACCESS_TOKEN_SECRET = previousSecret;
   }
@@ -322,13 +333,20 @@ test("verified cross-device sign-in consumes its session and returns login token
 
 test("password reset revokes the existing refresh token", async () => {
   const user = {
+    _id: "507f1f77bcf86cd799439019",
     forgotPasswordToken: "hashed-reset-token",
     forgotPasswordTokenExpiry: new Date(Date.now() + 60_000),
     refreshToken: "existing-refresh-token",
     save: async () => {},
   };
   const originalFindOne = User.findOne;
+  const originalCreateActivityLog = ActivityLog.create;
+  let activityPayload;
   User.findOne = async () => user;
+  ActivityLog.create = async (payload) => {
+    activityPayload = payload;
+    return payload;
+  };
 
   try {
     const response = await fetch(`${authUrl}/reset-password/reset-token`, {
@@ -339,7 +357,10 @@ test("password reset revokes the existing refresh token", async () => {
 
     assert.equal(response.status, 200);
     assert.equal(user.refreshToken, "");
+    assert.equal(activityPayload.actor, user._id);
+    assert.equal(activityPayload.action, "security.password_changed");
   } finally {
     User.findOne = originalFindOne;
+    ActivityLog.create = originalCreateActivityLog;
   }
 });

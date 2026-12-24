@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, Mail, Lock, User, ArrowRight, CheckCircle, Sun, Moon } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
 import authService from '../../services/authService.js'
 import Loader from '../../components/common/Loader.jsx'
+import BrandLogo from '../../components/common/BrandLogo.jsx'
 import './Auth.css'
+
+const getAuthReturnPath = (from) =>
+  from?.pathname ? `${from.pathname}${from.search || ''}${from.hash || ''}` : '/dashboard'
 
 const Register = ({ theme, onThemeChange }) => {
   const [formData, setFormData] = useState({
@@ -26,6 +30,7 @@ const Register = ({ theme, onThemeChange }) => {
   
   const { register, completeVerificationLogin } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const verificationPoll = useRef(null)
 
   useEffect(() => {
@@ -41,7 +46,14 @@ const Register = ({ theme, onThemeChange }) => {
         }
         const result = await verificationPoll.current
         if (result.verified) {
-          if (!cancelled) navigate('/dashboard')
+          if (!cancelled) {
+            try {
+              window.localStorage.removeItem('worksphere-return-after-verification')
+            } catch (error) {
+              console.error('Unable to clear the saved post-verification destination:', error)
+            }
+            navigate(getAuthReturnPath(location.state?.from), { replace: true })
+          }
           return
         }
         if (!cancelled) timeoutId = window.setTimeout(checkVerification, 5000)
@@ -59,7 +71,7 @@ const Register = ({ theme, onThemeChange }) => {
       cancelled = true
       window.clearTimeout(timeoutId)
     }
-  }, [verificationSession, completeVerificationLogin, navigate])
+  }, [verificationSession, completeVerificationLogin, navigate, location.state])
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -115,6 +127,16 @@ const Register = ({ theme, onThemeChange }) => {
       const result = await register(registerData)
       if (!result?.verificationSession) {
         throw new Error('Registration succeeded, but automatic sign-in could not be started. You can sign in after verifying your email.')
+      }
+      if (location.state?.from) {
+        try {
+          window.localStorage.setItem(
+            'worksphere-return-after-verification',
+            getAuthReturnPath(location.state.from),
+          )
+        } catch (error) {
+          console.error('Unable to preserve the invitation link after verification:', error)
+        }
       }
       setVerificationSession(result.verificationSession)
       setRegistered(true)
@@ -197,7 +219,7 @@ const Register = ({ theme, onThemeChange }) => {
               >
                 {resending ? <Loader size="sm" /> : 'Resend verification email'}
               </button>
-              <Link to="/login" className="btn btn-primary btn-full">
+              <Link to="/login" state={location.state} className="btn btn-primary btn-full">
                 Go to Login
               </Link>
             </div>
@@ -223,7 +245,7 @@ const Register = ({ theme, onThemeChange }) => {
           </button>
           <div className="auth-header">
             <div className="auth-logo">
-              <span className="logo-icon">W</span>
+              <BrandLogo className="auth-logo-image" />
             </div>
             <h1 className="auth-title">Create account</h1>
             <p className="auth-subtitle">Join WorkSphere and manage your projects</p>
@@ -348,7 +370,7 @@ const Register = ({ theme, onThemeChange }) => {
           <div className="auth-footer">
             <p>
               Already have an account?{' '}
-              <Link to="/login" className="auth-link">Sign in</Link>
+              <Link to="/login" state={location.state} className="auth-link">Sign in</Link>
             </p>
           </div>
         </div>

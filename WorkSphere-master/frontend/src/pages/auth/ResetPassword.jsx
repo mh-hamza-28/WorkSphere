@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { Lock, Eye, EyeOff, CheckCircle, ArrowRight } from 'lucide-react'
 import authService from '../../services/authService.js'
 import Loader from '../../components/common/Loader.jsx'
+import BrandLogo from '../../components/common/BrandLogo.jsx'
 import './Auth.css'
 
 const ResetPassword = () => {
@@ -105,7 +106,7 @@ const ResetPassword = () => {
         <div className="auth-card">
           <div className="auth-header">
             <div className="auth-logo">
-              <span className="logo-icon">W</span>
+              <BrandLogo className="auth-logo-image" />
             </div>
             <h1 className="auth-title">Reset password</h1>
             <p className="auth-subtitle">Create a new password for your account</p>

@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Eye, EyeOff, Mail, Lock, ArrowRight, Sun, Moon } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
 import authService from '../../services/authService.js'
 import Loader from '../../components/common/Loader.jsx'
+import BrandLogo from '../../components/common/BrandLogo.jsx'
 import './Auth.css'
+
+const getAuthReturnPath = (from) =>
+  from?.pathname ? `${from.pathname}${from.search || ''}${from.hash || ''}` : '/dashboard'
 
 const Login = ({ theme, onThemeChange }) => {
   const [formData, setFormData] = useState({
@@ -19,6 +23,7 @@ const Login = ({ theme, onThemeChange }) => {
   
   const { login, completeVerificationLogin } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [searchParams] = useSearchParams()
   const verified = searchParams.get('verified') === 'true'
   const [verificationSession, setVerificationSession] = useState('')
@@ -38,7 +43,7 @@ const Login = ({ theme, onThemeChange }) => {
         const result = await verificationPoll.current
         if (result.verified) {
           setVerificationSession('')
-          navigate('/dashboard')
+          navigate(getAuthReturnPath(location.state?.from), { replace: true })
           return
         }
         if (!cancelled) timeoutId = window.setTimeout(checkVerification, 5000)
@@ -57,7 +62,7 @@ const Login = ({ theme, onThemeChange }) => {
       cancelled = true
       window.clearTimeout(timeoutId)
     }
-  }, [verificationSession, completeVerificationLogin, navigate])
+  }, [verificationSession, completeVerificationLogin, navigate, location.state])
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -98,7 +103,7 @@ const Login = ({ theme, onThemeChange }) => {
     setAccountNotFound(false)
     try {
       await login(formData)
-      navigate('/dashboard')
+      navigate(getAuthReturnPath(location.state?.from), { replace: true })
     } catch (error) {
       console.error('Login error:', error)
       if (error.response?.data?.verificationSession) {
@@ -163,7 +168,7 @@ const Login = ({ theme, onThemeChange }) => {
           </button>
           <div className="auth-header">
             <div className="auth-logo">
-              <span className="logo-icon">W</span>
+              <BrandLogo className="auth-logo-image" />
             </div>
             <h1 className="auth-title">Welcome back</h1>
             <p className="auth-subtitle">Sign in to your WorkSphere account</p>
@@ -189,7 +194,7 @@ const Login = ({ theme, onThemeChange }) => {
               {accountNotFound && (
                 <p>
                   Don't have an account?{' '}
-                  <Link to="/register" className="auth-link">Sign up</Link>
+                  <Link to="/register" state={location.state} className="auth-link">Sign up</Link>
                 </p>
               )}
 
@@ -290,7 +295,7 @@ const Login = ({ theme, onThemeChange }) => {
           <div className="auth-footer">
             <p>
               Don't have an account?{' '}
-              <Link to="/register" className="auth-link">Sign up</Link>
+              <Link to="/register" state={location.state} className="auth-link">Sign up</Link>
             </p>
           </div>
         </div>

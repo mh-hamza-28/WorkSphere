@@ -51,19 +51,17 @@
 .auth-logo {
   width: 64px;
   height: 64px;
-  background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
-  border-radius: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0 auto 1.5rem;
-  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.4);
 }
 
-.auth-logo .logo-icon {
-  color: var(--white);
-  font-weight: 700;
-  font-size: 1.75rem;
+.auth-logo-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .auth-title {
@@ -261,4 +259,30 @@
   .auth-title {
     font-size: 1.5rem;
   }
+}
+
+:root[data-theme='dark'] .auth-page {
+  background: #20251f;
+}
+
+:root[data-theme='dark'] .auth-card {
+  border: 1px solid #3c433c;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+}
+
+:root[data-theme='dark'] .auth-error {
+  background: #3e2d2b;
+  border-color: #674641;
+  color: #d69a90;
+}
+
+:root[data-theme='dark'] .auth-success,
+:root[data-theme='dark'] .success-icon {
+  background: #303a30;
+  border-color: #50634c;
+  color: #a7ba9c;
+}
+
+:root[data-theme='dark'] .input-wrapper.error .form-input {
+  box-shadow: 0 0 0 3px rgba(197, 130, 120, 0.16);
 }

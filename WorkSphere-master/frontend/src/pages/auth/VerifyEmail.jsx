@@ -4,7 +4,22 @@ import { CheckCircle } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
 import authService from '../../services/authService.js'
 import Loader from '../../components/common/Loader.jsx'
+import BrandLogo from '../../components/common/BrandLogo.jsx'
 import './Auth.css'
+
+const getPostVerificationPath = () => {
+  try {
+    const destination = window.localStorage.getItem('worksphere-return-after-verification')
+    if (destination) {
+      window.localStorage.removeItem('worksphere-return-after-verification')
+      return destination.startsWith('/') && !destination.startsWith('//') ? destination : '/dashboard'
+    }
+    return '/dashboard'
+  } catch (error) {
+    console.error('Unable to restore the saved post-verification destination:', error)
+    return '/dashboard'
+  }
+}
 
 const VerifyEmail = () => {
   const { token } = useParams()
@@ -30,7 +45,6 @@ const VerifyEmail = () => {
         try {
           const result = await completeVerificationLogin(verificationSession)
           if (result.verified) {
-            navigate('/dashboard', { replace: true })
             return true
           }
           setSignInError('Your email is verified. Sign in to continue to WorkSphere.')
@@ -74,7 +88,7 @@ const VerifyEmail = () => {
 
   useEffect(() => {
     if (verified && isAuthenticated) {
-      navigate('/dashboard', { replace: true })
+      navigate(getPostVerificationPath(), { replace: true })
     }
   }, [verified, isAuthenticated, navigate])
 
@@ -84,7 +98,7 @@ const VerifyEmail = () => {
         <div className="auth-card">
           <div className="auth-header">
             <div className="auth-logo">
-              <span className="logo-icon">W</span>
+              <BrandLogo className="auth-logo-image" />
             </div>
             <h1 className="auth-title">Verify your email</h1>
             <p className="auth-subtitle">

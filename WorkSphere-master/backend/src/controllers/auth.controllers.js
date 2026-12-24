@@ -10,6 +10,7 @@ import {
 } from "../utils/mail.js";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
+import { logUserActivity } from "../services/activitylog.service.js";
 
 const cookieOptions = {
   httpOnly: true,
@@ -335,8 +336,8 @@ const verifyEmail = asyncHandler(async (req, res) => {
 });
 
 const updateProfile = asyncHandler(async (req, res) => {
-  const { fullname, username, email } = req.body;
-  if (!fullname && !username && !email) {
+  const { fullname, username, email, profileEmoji } = req.body;
+  if (fullname === undefined && username === undefined && email === undefined && profileEmoji === undefined) {
     throw new ApiError(400, "At least one profile field must be provided");
   }
 
@@ -345,7 +346,15 @@ const updateProfile = asyncHandler(async (req, res) => {
     throw new ApiError(404, "User not found");
   }
 
-  if (fullname !== undefined) user.fullname = fullname;
+  const changedFields = [];
+  if (fullname !== undefined && fullname !== user.fullname) {
+    user.fullname = fullname;
+    changedFields.push("full name");
+  }
+  if (profileEmoji !== undefined && profileEmoji !== user.profileEmoji) {
+    user.profileEmoji = profileEmoji;
+    changedFields.push("profile picture");
+  }
 
   if (username !== undefined && username !== user.username) {
     const existingUsername = await User.findOne({
@@ -356,6 +365,7 @@ const updateProfile = asyncHandler(async (req, res) => {
       throw new ApiError(409, "That username is already in use");
     }
     user.username = username;
+    changedFields.push("username");
   }
 
   let emailChangeRequested = false;
@@ -376,6 +386,7 @@ const updateProfile = asyncHandler(async (req, res) => {
     user.pendingEmailVerificationExpiry = tokenExpiry;
     emailChangeVerificationUrl = getEmailVerificationUrl(unHashedtoken);
     emailChangeRequested = true;
+    changedFields.push("email");
   }
 
   try {
@@ -395,6 +406,14 @@ const updateProfile = asyncHandler(async (req, res) => {
         user.username,
         emailChangeVerificationUrl,
       ),
+    });
+  }
+
+  if (changedFields.length > 0) {
+    await logUserActivity({
+      actor: user._id,
+      action: "profile.updated",
+      details: `Updated profile fields: ${changedFields.join(", ")}.`,
     });
   }
 
@@ -576,6 +595,11 @@ user.refreshToken = "";
 user.loginVerificationToken = undefined;
 user.loginVerificationExpiry = undefined;
 await user.save();
+await logUserActivity({
+  actor: user._id,
+  action: "security.password_changed",
+  details: "Changed the account password.",
+});
 
 return res
 .status(200)

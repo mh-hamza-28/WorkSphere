@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Mail, ArrowLeft, CheckCircle, ArrowRight } from 'lucide-react'
 import authService from '../../services/authService.js'
 import Loader from '../../components/common/Loader.jsx'
+import BrandLogo from '../../components/common/BrandLogo.jsx'
 import './Auth.css'
 
 const ForgotPassword = () => {
@@ -62,7 +63,7 @@ const ForgotPassword = () => {
         <div className="auth-card">
           <div className="auth-header">
             <div className="auth-logo">
-              <span className="logo-icon">W</span>
+              <BrandLogo className="auth-logo-image" />
             </div>
             <h1 className="auth-title">Forgot password?</h1>
             <p className="auth-subtitle">

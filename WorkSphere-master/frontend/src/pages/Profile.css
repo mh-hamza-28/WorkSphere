@@ -312,3 +312,25 @@
     max-width: 100%;
   }
 }
+
+:root[data-theme='dark'] .profile-nav-item.active {
+  background: #343a33;
+  color: #b0bda8;
+}
+
+:root[data-theme='dark'] .verification-badge.verified,
+:root[data-theme='dark'] .alert-success {
+  background: #303a30;
+  color: #a7ba9c;
+}
+
+:root[data-theme='dark'] .verification-badge.unverified,
+:root[data-theme='dark'] .verification-alert {
+  background: #403a2e;
+  color: #d2b77f;
+}
+
+:root[data-theme='dark'] .alert-error {
+  background: #3e2d2b;
+  color: #d69a90;
+}

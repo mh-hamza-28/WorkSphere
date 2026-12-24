@@ -3,6 +3,8 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 
+const profileEmojis = ["🧭", "📊", "🗂️", "🧩", "🌿", "💡", "⚙️", "📚"];
+
 const userSchema = new Schema(
     {
         avatar: 
@@ -44,6 +46,12 @@ const userSchema = new Schema(
             required: true,
             
          },
+
+        profileEmoji: {
+            type: String,
+            enum: profileEmojis,
+            default: null,
+        },
 
         password: 
          {
