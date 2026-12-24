@@ -5,7 +5,6 @@ const activityLogSchema = new Schema(
     project: {
       type: Schema.Types.ObjectId,
       ref: "Project",
-      required: true,
       index: true,
     },
     actor: {
@@ -28,5 +27,6 @@ const activityLogSchema = new Schema(
 );
 
 activityLogSchema.index({ project: 1, createdAt: -1 });
+activityLogSchema.index({ actor: 1, createdAt: -1 });
 
 export const ActivityLog = mongoose.model("ActivityLog", activityLogSchema);

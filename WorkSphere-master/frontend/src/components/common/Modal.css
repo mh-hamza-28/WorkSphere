@@ -71,6 +71,18 @@
   max-height: calc(90vh - 70px);
 }
 
+.logout-confirmation-message {
+  color: var(--gray-600);
+  line-height: 1.55;
+}
+
+.logout-confirmation-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
 @keyframes fadeIn {
   from {
     opacity: 0;

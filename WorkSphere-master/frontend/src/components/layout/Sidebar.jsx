@@ -1,13 +1,15 @@
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, FolderKanban, CheckSquare, UserCircle, X } from 'lucide-react'
+import { LayoutDashboard, FolderKanban, CheckSquare, UserCircle, Activity, LifeBuoy, LogOut, X } from 'lucide-react'
+import BrandLogo from '../common/BrandLogo.jsx'
 import './Sidebar.css'
 
-const Sidebar = ({ isOpen, onClose }) => {
+const Sidebar = ({ isOpen, onClose, onSignOut }) => {
   const menuItems = [
     { path: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
     { path: '/projects', icon: FolderKanban, label: 'Projects' },
     { path: '/tasks', icon: CheckSquare, label: 'Tasks' },
     { path: '/profile', icon: UserCircle, label: 'Profile' },
+    { path: '/activity', icon: Activity, label: 'Activity Log' },
   ]
 
   return (
@@ -16,9 +18,11 @@ const Sidebar = ({ isOpen, onClose }) => {
         <div className="sidebar-header">
           <div className="sidebar-brand">
             <div className="sidebar-logo">
-              <span className="logo-icon">W</span>
+              <BrandLogo className="sidebar-logo-image" />
             </div>
-            <span className="sidebar-title">WorkSphere</span>
+            <div className="sidebar-brand-copy">
+              <span className="sidebar-title">WorkSphere</span>
+            </div>
           </div>
           <button className="sidebar-close" onClick={onClose}>
             <X size={24} />
@@ -30,6 +34,8 @@ const Sidebar = ({ isOpen, onClose }) => {
             <NavLink
               key={item.path}
               to={item.path}
+              title={item.label}
+              data-tooltip={item.label}
               className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
               onClick={() => onClose()}
             >
@@ -37,6 +43,26 @@ const Sidebar = ({ isOpen, onClose }) => {
               <span>{item.label}</span>
             </NavLink>
           ))}
+          <a
+            href="mailto:workspheremanagement@gmail.com"
+            className="sidebar-link"
+            title="Help & Support"
+            data-tooltip="Help & Support"
+            onClick={onClose}
+          >
+            <LifeBuoy size={20} />
+            <span>Help &amp; Support</span>
+          </a>
+          <button
+            type="button"
+            className="sidebar-link sidebar-signout"
+            onClick={onSignOut}
+            title="Sign Out"
+            data-tooltip="Sign Out"
+          >
+            <LogOut size={20} />
+            <span>Sign Out</span>
+          </button>
         </nav>
 
         <div className="sidebar-footer">
