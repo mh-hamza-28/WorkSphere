@@ -59,18 +59,22 @@
 .navbar-logo {
   width: 40px;
   height: 40px;
-  background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
-  border-radius: var(--border-radius);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
 }
 
-.logo-icon {
-  color: var(--white);
-  font-weight: 800;
-  font-size: 1.25rem;
+.navbar-logo-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.navbar-brand-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
 }
 
 .navbar-title {
@@ -80,6 +84,13 @@
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
+}
+
+.navbar-tagline {
+  color: var(--gray-500);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.015em;
 }
 
 .navbar-right {
@@ -272,9 +283,53 @@
 }
 
 .notification-item {
+  --notification-accent: var(--gray-500);
   padding: 0.65rem 0.75rem;
   border-bottom: 1px solid var(--gray-100);
+  border-left: 3px solid var(--notification-accent);
   transition: background-color var(--transition-fast);
+}
+
+.notification-type-project-created,
+.notification-type-project-join-approved,
+.notification-type-task-approved {
+  --notification-accent: #37805e;
+}
+
+.notification-type-project-invite,
+.notification-type-project-invite-accepted,
+.notification-type-task-assigned {
+  --notification-accent: #3978a8;
+}
+
+.notification-type-project-invite-rejected,
+.notification-type-project-join-rejected {
+  --notification-accent: #b94d4d;
+}
+
+.notification-type-project-join-request {
+  --notification-accent: #a97924;
+}
+
+.notification-type-role-assigned,
+.notification-type-task-review-requested {
+  --notification-accent: #7556a5;
+}
+
+.notification-type-task-deadline-reminder {
+  --notification-accent: #c16a22;
+}
+
+.notification-type-project-timeline-updated {
+  --notification-accent: #267c88;
+}
+
+.notification-type-task-changes-requested {
+  --notification-accent: #a35346;
+}
+
+.notification-item .notification-title {
+  color: var(--notification-accent);
 }
 
 .notification-item:hover,
@@ -496,4 +551,107 @@
     max-width: 30px;
     color: transparent;
   }
+}
+
+.notification-panel.expanded {
+  width: min(640px, calc(100vw - 1.5rem));
+  max-height: min(82vh, calc(100vh - var(--header-height) - 1.5rem));
+}
+
+.notification-panel.expanded .notification-list {
+  max-height: min(72vh, calc(100vh - var(--header-height) - 5rem));
+}
+
+.notification-panel-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.notification-panel-actions button {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--gray-500);
+  cursor: pointer;
+}
+
+.notification-panel-actions button:hover {
+  border-color: var(--gray-200);
+  background: var(--gray-100);
+  color: var(--gray-800);
+}
+
+.notification-open-task {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0.25rem 0.35rem 0.1rem;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--primary-color);
+  font-size: 0.78rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.notification-open-task:hover {
+  background: var(--primary-light);
+}
+
+@media (max-width: 480px) {
+  .notification-panel.expanded {
+    position: fixed;
+    top: calc(var(--header-height) + 6px);
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-height: calc(100vh - var(--header-height) - 16px);
+  }
+
+  .notification-panel.expanded .notification-list {
+    max-height: calc(100vh - var(--header-height) - 82px);
+  }
+}
+
+:root[data-theme='dark'] .notification-type-project-created,
+:root[data-theme='dark'] .notification-type-project-join-approved,
+:root[data-theme='dark'] .notification-type-task-approved {
+  --notification-accent: #9eaf93;
+}
+
+:root[data-theme='dark'] .notification-type-project-invite,
+:root[data-theme='dark'] .notification-type-project-invite-accepted,
+:root[data-theme='dark'] .notification-type-task-assigned {
+  --notification-accent: #9aadae;
+}
+
+:root[data-theme='dark'] .notification-type-project-invite-rejected,
+:root[data-theme='dark'] .notification-type-project-join-rejected,
+:root[data-theme='dark'] .notification-type-task-changes-requested {
+  --notification-accent: #c2867b;
+}
+
+:root[data-theme='dark'] .notification-type-project-join-request {
+  --notification-accent: #c0a472;
+}
+
+:root[data-theme='dark'] .notification-type-role-assigned,
+:root[data-theme='dark'] .notification-type-task-review-requested {
+  --notification-accent: #b19d78;
+}
+
+:root[data-theme='dark'] .notification-type-task-deadline-reminder {
+  --notification-accent: #c28f69;
+}
+
+:root[data-theme='dark'] .notification-type-project-timeline-updated {
+  --notification-accent: #8da7a0;
 }

@@ -82,9 +82,30 @@
 }
 
 .dashboard-page .stats-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 18px;
+}
+
+.dashboard-task-overview {
+  margin-bottom: 1.25rem;
+}
+
+.dashboard-task-overview-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: 0.85rem;
+}
+
+.dashboard-task-overview-heading .section-title {
+  margin-bottom: 0.25rem;
+}
+
+.dashboard-task-overview-heading p {
+  color: var(--gray-500);
+  font-size: 0.82rem;
 }
 
 .dashboard-page .stat-card-link {
@@ -133,6 +154,16 @@
   --metric-tint: #f5efdf;
 }
 
+.stat-card-todo {
+  --metric-color: #627285;
+  --metric-tint: #edf1f4;
+}
+
+.stat-card-review {
+  --metric-color: #77549b;
+  --metric-tint: #f0eaf7;
+}
+
 .dashboard-page .stat-card-link .stat-icon {
   width: 42px;
   height: 42px;
@@ -162,6 +193,26 @@
 .stat-card-link:hover .stat-card-arrow {
   opacity: 1;
   transform: translateX(3px);
+}
+
+:root[data-theme='dark'] .stat-card-todo {
+  --metric-color: #a5b0a7;
+  --metric-tint: #313834;
+}
+
+:root[data-theme='dark'] .stat-card-review {
+  --metric-color: #c2aa78;
+  --metric-tint: #39352c;
+}
+
+:root[data-theme='dark'] .stat-card-completed {
+  --metric-color: #a1b398;
+  --metric-tint: #303831;
+}
+
+:root[data-theme='dark'] .stat-card-in-progress {
+  --metric-color: #c0a675;
+  --metric-tint: #3a352b;
 }
 
 .dashboard-progress {
@@ -234,6 +285,11 @@
 @media (max-width: 600px) {
   .dashboard-page .stats-grid {
     grid-template-columns: 1fr;
+  }
+
+  .dashboard-task-overview-heading {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .dashboard-progress-heading {

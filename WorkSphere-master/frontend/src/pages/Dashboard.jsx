@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { 
   FolderKanban, 
   CheckSquare, 
@@ -7,50 +7,69 @@ import {
   Link2,
   ArrowRight,
   Clock,
-  CheckCircle2
+  CheckCircle2,
+  Circle,
+  ClipboardCheck,
 } from 'lucide-react'
 import { useProjects } from '../hooks/useProjects.js'
 import ProjectCard from '../components/projects/ProjectCard.jsx'
 import Loader from '../components/common/Loader.jsx'
+import taskService from '../services/taskService.js'
+import toast from 'react-hot-toast'
 import './Dashboard.css'
 
 const Dashboard = () => {
+  const navigate = useNavigate()
   const { projects, loading } = useProjects()
-  const [stats, setStats] = useState({
-    totalProjects: 0,
-    totalTasks: 0,
-    completedTasks: 0,
-    inProgressTasks: 0,
-  })
+  const [taskStats, setTaskStats] = useState(null)
+  const [taskStatsLoading, setTaskStatsLoading] = useState(true)
+  const [taskStatsError, setTaskStatsError] = useState('')
 
   useEffect(() => {
-    if (projects) {
-      let totalTasks = 0
-      let completedTasks = 0
-      let inProgressTasks = 0
+    if (loading) return undefined
 
-      projects.forEach(project => {
-        const projectData = project.project || project
-        if (projectData.tasks) {
-          totalTasks += projectData.tasks.length
-          completedTasks += projectData.tasks.filter(t => t.status === 'DONE').length
-          inProgressTasks += projectData.tasks.filter(t => t.status === 'IN_PROGRESS').length
-        }
-      })
-
-      setStats({
-        totalProjects: projects.length,
-        totalTasks,
-        completedTasks,
-        inProgressTasks,
-      })
+    let active = true
+    const loadTaskStats = async () => {
+      setTaskStatsLoading(true)
+      setTaskStatsError('')
+      try {
+        const taskLists = await Promise.all(projects.map((project) => {
+          const projectId = project.project?._id || project._id
+          return taskService.getTasksByProject(projectId)
+        }))
+        if (!active) return
+        const allTasks = taskLists.flat()
+        setTaskStats({
+          total: allTasks.length,
+          todo: allTasks.filter((task) => task.status === 'TODO').length,
+          inProgress: allTasks.filter((task) => task.status === 'IN_PROGRESS').length,
+          needsReview: allTasks.filter((task) => task.status === 'PENDING_APPROVAL').length,
+          completed: allTasks.filter((task) => task.status === 'DONE').length,
+        })
+      } catch (error) {
+        if (!active) return
+        setTaskStatsError(error.response?.data?.message || 'Could not load task statistics.')
+        toast.error(error.response?.data?.message || 'Could not load task statistics.')
+      } finally {
+        if (active) setTaskStatsLoading(false)
+      }
     }
-  }, [projects])
+
+    loadTaskStats()
+    window.addEventListener('tasks:changed', loadTaskStats)
+    window.addEventListener('projects:changed', loadTaskStats)
+    return () => {
+      active = false
+      window.removeEventListener('tasks:changed', loadTaskStats)
+      window.removeEventListener('projects:changed', loadTaskStats)
+    }
+  }, [projects, loading])
 
   const recentProjects = projects.slice(0, 3)
-  const completionRate = stats.totalTasks
-    ? Math.round((stats.completedTasks / stats.totalTasks) * 100)
+  const completionRate = taskStats?.total
+    ? Math.round((taskStats.completed / taskStats.total) * 100)
     : 0
+  const taskStatValue = (value) => taskStatsLoading ? '…' : taskStatsError ? '—' : value
 
   return (
     <div className="dashboard-page">
@@ -69,13 +88,21 @@ const Dashboard = () => {
         </div>
       </div>
 
-      <div className="stats-grid">
-        <Link to="/tasks" className="stat-card stat-card-link stat-card-projects">
+      <section className="dashboard-task-overview" aria-labelledby="task-overview-heading">
+        <div className="dashboard-task-overview-heading">
+          <div>
+            <h2 id="task-overview-heading" className="section-title">Task Overview</h2>
+            <p>{taskStatsError || 'A live summary of tasks across your projects.'}</p>
+          </div>
+          <Link to="/tasks" className="section-link">View tasks <ArrowRight size={16} /></Link>
+        </div>
+        <div className="stats-grid">
+        <Link to="/projects" className="stat-card stat-card-link stat-card-projects">
           <div className="stat-icon projects">
             <FolderKanban size={24} />
           </div>
           <div className="stat-info">
-            <span className="stat-value">{stats.totalProjects}</span>
+            <span className="stat-value">{loading ? '…' : projects.length}</span>
             <span className="stat-label">Total Projects</span>
           </div>
           <ArrowRight className="stat-card-arrow" size={17} />
@@ -86,19 +113,19 @@ const Dashboard = () => {
             <CheckSquare size={24} />
           </div>
           <div className="stat-info">
-            <span className="stat-value">{stats.totalTasks}</span>
+            <span className="stat-value">{taskStatValue(taskStats?.total ?? 0)}</span>
             <span className="stat-label">Total Tasks</span>
           </div>
           <ArrowRight className="stat-card-arrow" size={17} />
         </Link>
 
-        <Link to="/tasks?status=DONE" className="stat-card stat-card-link stat-card-completed">
-          <div className="stat-icon completed">
-            <CheckCircle2 size={24} />
+        <Link to="/tasks?status=TODO" className="stat-card stat-card-link stat-card-todo">
+          <div className="stat-icon todo">
+            <Circle size={24} />
           </div>
           <div className="stat-info">
-            <span className="stat-value">{stats.completedTasks}</span>
-            <span className="stat-label">Completed</span>
+            <span className="stat-value">{taskStatValue(taskStats?.todo ?? 0)}</span>
+            <span className="stat-label">To Do</span>
           </div>
           <ArrowRight className="stat-card-arrow" size={17} />
         </Link>
@@ -108,18 +135,39 @@ const Dashboard = () => {
             <Clock size={24} />
           </div>
           <div className="stat-info">
-            <span className="stat-value">{stats.inProgressTasks}</span>
+            <span className="stat-value">{taskStatValue(taskStats?.inProgress ?? 0)}</span>
             <span className="stat-label">In Progress</span>
           </div>
           <ArrowRight className="stat-card-arrow" size={17} />
         </Link>
+        <Link to="/tasks?status=PENDING_APPROVAL" className="stat-card stat-card-link stat-card-review">
+          <div className="stat-icon review">
+            <ClipboardCheck size={24} />
+          </div>
+          <div className="stat-info">
+            <span className="stat-value">{taskStatValue(taskStats?.needsReview ?? 0)}</span>
+            <span className="stat-label">Need Reviews</span>
+          </div>
+          <ArrowRight className="stat-card-arrow" size={17} />
+        </Link>
+        <Link to="/tasks?status=DONE" className="stat-card stat-card-link stat-card-completed">
+          <div className="stat-icon completed">
+            <CheckCircle2 size={24} />
+          </div>
+          <div className="stat-info">
+            <span className="stat-value">{taskStatValue(taskStats?.completed ?? 0)}</span>
+            <span className="stat-label">Completed</span>
+          </div>
+          <ArrowRight className="stat-card-arrow" size={17} />
+        </Link>
       </div>
+      </section>
 
       <div className="dashboard-progress">
         <div className="dashboard-progress-heading">
           <div>
             <h2 className="section-title">Task completion</h2>
-            <p>{stats.completedTasks} of {stats.totalTasks} tasks completed</p>
+            <p>{taskStatsLoading ? 'Loading task totals…' : taskStatsError ? taskStatsError : `${taskStats.completed} of ${taskStats.total} tasks completed`}</p>
           </div>
           <Link to="/tasks?status=DONE" className="section-link">
             View completed <ArrowRight size={16} />
@@ -167,6 +215,13 @@ const Dashboard = () => {
                   project={project}
                   isAdmin={project.role === 'admin'}
                   isOwner={project.project?.isOwner}
+                  onEdit={(projectData) => navigate('/projects', { state: { openEditProject: projectData } })}
+                  onDelete={(projectId) => {
+                    const match = projects.find((item) => (item.project?._id || item._id) === projectId)
+                    if (match) {
+                      navigate('/projects', { state: { openDeleteProject: match.project || match } })
+                    }
+                  }}
                 />
               ))}
             </div>

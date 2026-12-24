@@ -1,10 +1,12 @@
-import { Bell, LogOut, Menu, Palette } from 'lucide-react'
+import { Bell, CheckSquare, Maximize2, Menu, Minimize2, Palette, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext.jsx'
 import UserAvatar from '../common/UserAvatar.jsx'
 import { useNavigate } from 'react-router-dom'
 import { formatDistanceToNow } from 'date-fns'
 import { useNotifications } from '../../hooks/useNotifications.js'
+import toast from 'react-hot-toast'
+import BrandLogo from '../common/BrandLogo.jsx'
 import './Navbar.css'
 
 const themes = [
@@ -13,29 +15,52 @@ const themes = [
 ]
 
 const Navbar = ({ onMenuToggle, theme, onThemeChange }) => {
-  const { user, logout, isAuthenticated } = useAuth()
+  const { user, isAuthenticated } = useAuth()
   const [panelOpen, setPanelOpen] = useState(false)
+  const [panelExpanded, setPanelExpanded] = useState(false)
   const { notifications, unreadCount, loading, markRead, markAllRead, respondToInvite } = useNotifications(isAuthenticated)
   const navigate = useNavigate()
 
   useEffect(() => {
     if (!panelOpen) return undefined
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape') setPanelOpen(false)
+      if (event.key === 'Escape') {
+        setPanelOpen(false)
+        setPanelExpanded(false)
+      }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [panelOpen])
 
-  const handleLogout = async () => {
-    if (!window.confirm('Are you sure you want to log out?')) return
-    await logout()
-  }
-
   const displayName = user?.fullname || user?.fullName || user?.username
 
   const handleNotificationClick = async (notification) => {
-    if (!notification.read) await markRead(notification._id)
+    if (!notification.read) {
+      try {
+        await markRead(notification._id)
+      } catch (error) {
+        console.error('Failed to mark notification as read:', error)
+        toast.error(error.response?.data?.message || 'Could not mark notification as read')
+      }
+    }
+    if (notification.type === 'task_deadline_reminder' && notification.project?._id) {
+      const query = new URLSearchParams({ project: notification.project._id })
+      if (notification.task?._id) query.set('task', notification.task._id)
+      setPanelOpen(false)
+      setPanelExpanded(false)
+      navigate(`/tasks?${query.toString()}`)
+    }
+  }
+
+  const toggleNotificationPanel = () => {
+    if (panelOpen) {
+      setPanelExpanded(false)
+      setPanelOpen(false)
+      return
+    }
+    markAllRead()
+    setPanelOpen(true)
   }
 
   return (
@@ -46,9 +71,12 @@ const Navbar = ({ onMenuToggle, theme, onThemeChange }) => {
         </button>
         <div className="navbar-brand" onClick={() => navigate('/dashboard')} style={{ cursor: 'pointer' }}>
           <div className="navbar-logo">
-            <span className="logo-icon">W</span>
+            <BrandLogo className="navbar-logo-image" />
           </div>
-          <span className="navbar-title">WorkSphere</span>
+          <div className="navbar-brand-copy">
+            <span className="navbar-title">WorkSphere</span>
+            <span className="navbar-tagline">Connect. Collaborate. Innovate.</span>
+          </div>
         </div>
       </div>
 
@@ -72,10 +100,7 @@ const Navbar = ({ onMenuToggle, theme, onThemeChange }) => {
           <button
             type="button"
             className={`navbar-btn ${unreadCount > 0 ? 'has-notification' : ''}`}
-            onClick={() => {
-              setPanelOpen((open) => !open)
-              markAllRead()
-            }}
+            onClick={toggleNotificationPanel}
             title={unreadCount > 0 ? `${unreadCount} unread notifications` : 'Notifications'}
             aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
             aria-expanded={panelOpen}
@@ -85,13 +110,40 @@ const Navbar = ({ onMenuToggle, theme, onThemeChange }) => {
           </button>
 
           {panelOpen && (
-            <section className="notification-panel" id="notification-panel" aria-label="Notifications">
+            <section
+              className={`notification-panel ${panelExpanded ? 'expanded' : ''}`}
+              id="notification-panel"
+              aria-label="Notifications"
+            >
               <div className="notification-header">
                 <div className="notification-heading">
                   <span className="notification-heading-icon"><Bell size={17} aria-hidden="true" /></span>
                   <span>Notifications</span>
                 </div>
                 {unreadCount > 0 && <span className="notification-count">{unreadCount} new</span>}
+                <div className="notification-panel-actions">
+                  <button
+                    type="button"
+                    onClick={() => setPanelExpanded((expanded) => !expanded)}
+                    aria-label={panelExpanded ? 'Restore notification panel size' : 'Expand notification panel'}
+                    title={panelExpanded ? 'Restore size' : 'Expand'}
+                  >
+                    {panelExpanded
+                      ? <Minimize2 size={16} aria-hidden="true" />
+                      : <Maximize2 size={16} aria-hidden="true" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPanelOpen(false)
+                      setPanelExpanded(false)
+                    }}
+                    aria-label="Close notifications"
+                    title="Close"
+                  >
+                    <X size={17} aria-hidden="true" />
+                  </button>
+                </div>
               </div>
               <div className="notification-list">
                 {loading && <div className="notification-empty" role="status">Loading notifications…</div>}
@@ -105,7 +157,7 @@ const Navbar = ({ onMenuToggle, theme, onThemeChange }) => {
                 {!loading && notifications.map((notification) => (
                   <article
                     key={notification._id}
-                    className={`notification-item ${notification.read ? '' : 'unread'}`}
+                    className={`notification-item ${notification.read ? '' : 'unread'} ${notification.type ? `notification-type-${notification.type.replace(/_/g, '-')}` : ''}`}
                   >
                     <button
                       type="button"
@@ -131,6 +183,15 @@ const Navbar = ({ onMenuToggle, theme, onThemeChange }) => {
                         </div>
                       )}
                     </button>
+                    {notification.type === 'task_deadline_reminder' && (
+                      <button
+                        type="button"
+                        className="notification-open-task"
+                        onClick={() => handleNotificationClick(notification)}
+                      >
+                        <CheckSquare size={14} aria-hidden="true" /> Open task board
+                      </button>
+                    )}
                     {(notification.type === 'project_invite' || notification.type === 'project_join_request') &&
                       notification.invitationStatus === 'pending' && (
                       <div className="notification-actions">
@@ -161,10 +222,6 @@ const Navbar = ({ onMenuToggle, theme, onThemeChange }) => {
             <span className="user-name">{displayName}</span>
             <span className="user-email">{user?.email}</span>
           </div>
-        </button>
-
-        <button className="navbar-btn logout-btn" onClick={handleLogout} title="Logout" aria-label="Log out">
-          <LogOut size={20} />
         </button>
       </div>
     </nav>
